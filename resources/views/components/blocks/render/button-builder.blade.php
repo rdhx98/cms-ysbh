@@ -5,6 +5,9 @@
   impor/edit langsung di database. Tombol hanya dirender bila PUNYA teks DAN tautan yang sah (halaman/artikel harus online/terbit;
   javascript:, data:, //host tidak pernah menjadi href). Kelas CSS berasal dari daftar tetap (ButtonStyle), bukan dari data.
 
+  Rilis 124: aksi "Tanpa aksi (pil)" (action = none): <span> biasa tanpa tautan dan tanpa efek hover, hanya butuh teks; ukuran XS; warna Kustom
+  (latar/teks/garis dari palet). Deretan tombol yang semuanya XS dirapatkan dan tidak pernah ditumpuk di layar kecil.
+
   Rilis 102: aksi "Salin teks" (action = copy): <button> yang menyalin `copy_text` ke papan klip lalu mengganti teksnya dengan "Tersalin ✓"
   (atau teks pilihan) selama 2 detik. Memakai Alpine inline (x-data di tombol), jadi tidak perlu mengubah JavaScript landing; tanpa JavaScript
   tombol hanya tidak berbuat apa-apa. Dipakai juga oleh elemen Tombol di Kartu Builder; `inLink` = kartu induk bertautan: tombol tautan
@@ -40,9 +43,10 @@
           }
       }
       $isCopy = ($b['action'] ?? 'link') === 'copy';
+      $isNone = ($b['action'] ?? 'link') === 'none'; // rilis 124: pil tanpa aksi
       $copyText = $isCopy ? (string) ($b['copy_text'] ?? '') : '';
-      $url = $isCopy ? null : $resolver->url($b['link'], $lang);
-      $incomplete = $text === '' || ($isCopy ? $copyText === '' : $url === null);
+      $url = ($isCopy || $isNone) ? null : $resolver->url($b['link'], $lang);
+      $incomplete = $text === '' || ($isCopy ? $copyText === '' : (! $isNone && $url === null));
       if ($incomplete && ! $inCanvas) {
           continue; // situs publik: tidak ada tombol mati
       }
@@ -70,18 +74,21 @@
               . ', copy(el) { const v = this.value; el.style.minWidth = el.offsetWidth + \'px\'; const fallback = () => { const t = document.createElement(\'textarea\'); t.value = v; t.setAttribute(\'readonly\', \'\'); t.style.cssText = \'position:fixed;top:0;left:0;opacity:0\'; document.body.appendChild(t); t.select(); try { document.execCommand(\'copy\') } catch (e) {} t.remove() }; const ok = () => { this.done = true; clearTimeout(this.timer); this.timer = setTimeout(() => { this.done = false }, 2000) }; if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(v).then(ok, () => { fallback(); ok() }) } else { fallback(); ok() } } }'
           : '';
       // array_replace, BUKAN '+': operator '+' mempertahankan kunci kiri, sehingga 'icon' hasil penyaringan tidak akan menimpa aslinya
-      $buttons[] = array_replace($b, compact('text', 'url', 'newTab', 'icon', 'incomplete', 'isCopy', 'copyData'));
+      $buttons[] = array_replace($b, compact('text', 'url', 'newTab', 'icon', 'incomplete', 'isCopy', 'isNone', 'copyData'));
   }
+  $allXs = $buttons !== [] && count(array_filter($buttons, fn ($x) => ($x['size'] ?? '') !== 'xs')) === 0; // rilis 124: deretan pil
 @endphp
 
 @if ($buttons)
-  <div class="{{ ButtonStyle::row($clean['align'], $stack) }}">
+  <div class="{{ ButtonStyle::row($clean['align'], $stack, $allXs) }}">
     @foreach ($buttons as $b)
       @php
-        $look = ButtonStyle::button($b['variant'], $b['color'], $b['size'], $stack, $b['radius'] ?? null) . ($b['incomplete'] ? ' opacity-60 outline-1 outline-dashed outline-offset-2 outline-gray-400' : '');
-        $hint = $b['isCopy']
+        $look = ButtonStyle::button($b['variant'], $b['color'], $b['size'], $stack, $b['radius'] ?? null, ['bg' => $b['bg'] ?? null, 'fg' => $b['fg'] ?? null, 'line' => $b['line'] ?? null], ! $b['isNone']) . ($b['incomplete'] ? ' opacity-60 outline-1 outline-dashed outline-offset-2 outline-gray-400' : '');
+        $hint = $b['isNone']
+            ? 'Belum lengkap: teks kosong. Tidak tampil di situs.'
+            : ($b['isCopy']
             ? 'Belum lengkap: teks tombol atau teks yang disalin kosong. Tidak tampil di situs.'
-            : 'Belum lengkap: teks atau tujuan tautan kosong, atau tujuannya belum online/terbit. Tidak tampil di situs.';
+            : 'Belum lengkap: teks atau tujuan tautan kosong, atau tujuannya belum online/terbit. Tidak tampil di situs.');
       @endphp
       @if ($b['isCopy'])
         {{-- Salin teks (rilis 102): bukan tautan; teks tombol berganti menjadi "Tersalin ✓" sesaat. data-copy-button hanya penanda untuk pengujian. --}}
@@ -101,6 +108,20 @@
             <x-dynamic-component :component="'lucide-' . $b['icon']" class="h-4 w-4 shrink-0" aria-hidden="true" />
           @endif
         </button>
+      @elseif ($b['isNone'])
+        {{-- Pil tanpa aksi (rilis 124): bukan tautan, bukan tombol; hanya label bergaya. --}}
+        <span
+          @if ($b['incomplete']) title="{{ $hint }}" @endif
+          class="{{ $look }}"
+        >
+          @if ($b['icon'] && $b['icon_position'] === 'left')
+            <x-dynamic-component :component="'lucide-' . $b['icon']" class="h-4 w-4 shrink-0" aria-hidden="true" />
+          @endif
+          <span>{{ $b['text'] }}</span>
+          @if ($b['icon'] && $b['icon_position'] === 'right')
+            <x-dynamic-component :component="'lucide-' . $b['icon']" class="h-4 w-4 shrink-0" aria-hidden="true" />
+          @endif
+        </span>
       @else
         <{{ $inLink ? 'span' : 'a' }}
           @if (! $inLink && $b['url'] !== null) href="{{ $b['url'] }}" @endif

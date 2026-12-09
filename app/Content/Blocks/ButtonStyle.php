@@ -11,10 +11,21 @@ final class ButtonStyle
 {
     public const VARIANTS = ['solid', 'outline', 'ghost'];
     public const COLORS = ['foresty', 'coral', 'aurum', 'charcoal', 'white'];
-    public const SIZES = ['sm', 'md', 'lg'];
+    /** Rilis 124: 'xs' ditambahkan di depan (pil kecil, mis. daftar label di kartu). Nilai lama tidak berubah. */
+    public const SIZES = ['xs', 'sm', 'md', 'lg'];
     public const ALIGNS = ['left', 'center', 'right'];
     /** Aksi tombol (rilis 102): tautan biasa, atau menyalin teks ke papan klip (mis. nomor rekening). */
-    public const ACTIONS = ['link', 'copy'];
+    public const ACTIONS = ['link', 'copy', 'none'];
+
+    /**
+     * Rilis 124: warna "Kustom" (`color = custom`): latar (`bg`), teks (`fg`) dan garis (`line`) dipilih dari PALET. Nilai tersimpan berupa kelas
+     * `bg-{slot}` / `text-{slot}` / `border-{slot}`; selain slot palet hanya yang tertulis di bawah (ditulis utuh agar terbaca pemindai Tailwind):
+     * bg-white bg-transparent text-white border-white border-transparent. Kosong = ikuti aturan bawaan (lihat customLook()).
+     */
+    public const COLOR_CUSTOM = 'custom';
+    public const CUSTOM_BG_FIXED = ['bg-white', 'bg-transparent'];
+    public const CUSTOM_FG_FIXED = ['text-white'];
+    public const CUSTOM_LINE_FIXED = ['border-white', 'border-transparent'];
 
     private const BASE = 'inline-flex items-center justify-center gap-2 border-2 font-bold transition-colors';
 
@@ -28,7 +39,11 @@ final class ButtonStyle
         'full' => 'rounded-full',
     ];
 
+    /** Ukuran XS memakai garis tepi 1px (bukan 2px) supaya pil kecil tetap ringkas. */
+    private const BASE_XS = 'inline-flex items-center justify-center gap-1.5 border font-bold transition-colors';
+
     private const SIZE = [
+        'xs' => 'px-3 py-1 text-[11px]',
         'sm' => 'px-4 py-2 text-xs',
         'md' => 'px-6 py-3 text-sm',
         'lg' => 'px-8 py-4 text-base',
@@ -70,19 +85,82 @@ final class ButtonStyle
         return self::RADII[is_string($value) && isset(self::RADII[$value]) ? $value : self::RADIUS_DEFAULT];
     }
 
-    public static function button(mixed $variant, mixed $color, mixed $size, bool $stacked = false, mixed $radius = null): string
+    /**
+     * @param array{bg?:mixed,fg?:mixed,line?:mixed}|null $custom  hanya dipakai bila $color = 'custom'
+     * @param bool $interactive false = pil biasa (tanpa aksi): tanpa efek hover
+     */
+    public static function button(mixed $variant, mixed $color, mixed $size, bool $stacked = false, mixed $radius = null, ?array $custom = null, bool $interactive = true): string
     {
         $variant = in_array($variant, self::VARIANTS, true) ? $variant : 'solid';
-        $color = in_array($color, self::COLORS, true) ? $color : 'foresty';
         $size = in_array($size, self::SIZES, true) ? $size : 'md';
+        $look = $color === self::COLOR_CUSTOM
+            ? self::customLook($variant, $custom ?? [])
+            : self::LOOK[$variant][in_array($color, self::COLORS, true) ? $color : 'foresty'];
+        if (! $interactive) {
+            $look = trim(preg_replace('/\s*\bhover:\S+/', '', $look) ?? $look);
+        }
+        $base = $size === 'xs' ? self::BASE_XS : self::BASE;
 
-        return self::BASE . ' ' . self::radius($radius) . ' ' . self::SIZE[$size] . ' ' . self::LOOK[$variant][$color] . ($stacked ? ' w-full sm:w-auto' : '');
+        // XS tidak pernah memenuhi lebar (pil), sekalipun barisnya "ditumpuk di layar kecil"
+        return $base . ' ' . self::radius($radius) . ' ' . self::SIZE[$size] . ' ' . $look . ($stacked && $size !== 'xs' ? ' w-full sm:w-auto' : '');
     }
 
-    public static function row(mixed $align, bool $stackMobile): string
+    /** Satu warna palet bila sah: salah satu $fixed, atau "{awalan}-{slot}" (nama lama dinormalkan); selain itu ''. */
+    public static function paletteColor(mixed $value, string $prefix, array $fixed): string
+    {
+        if (! is_string($value) || $value === '') {
+            return '';
+        }
+        if (in_array($value, $fixed, true)) {
+            return $value;
+        }
+        if (str_starts_with($value, $prefix . '-') && class_exists(\App\Content\Palette::class) && ($slot = \App\Content\Palette::slotFor(substr($value, strlen($prefix) + 1))) !== null) {
+            return $prefix . '-' . $slot;
+        }
+
+        return '';
+    }
+
+    /** "bg-forest" -> "border-forest" (dan padanan teks "text-forest" -> "border-forest"); '' bila bukan warna sah. */
+    private static function lineFrom(string $class): string
+    {
+        $c = preg_replace('/^(bg|text)-/', 'border-', $class) ?? '';
+
+        return self::paletteColor($c, 'border', self::CUSTOM_LINE_FIXED);
+    }
+
+    /**
+     * Kelas warna "Kustom". solid: latar + teks (garis hanya bila dipilih, kalau tidak transparan);
+     * outline: tanpa latar, garis = pilihan atau warna teks; ghost: hanya teks. Teks kosong = terbaca di atas latar (Palette::autoText) atau hijau palet.
+     *
+     * @param array{bg?:mixed,fg?:mixed,line?:mixed} $c
+     */
+    private static function customLook(string $variant, array $c): string
+    {
+        $bg = self::paletteColor($c['bg'] ?? null, 'bg', self::CUSTOM_BG_FIXED);
+        $fg = self::paletteColor($c['fg'] ?? null, 'text', self::CUSTOM_FG_FIXED);
+        $line = self::paletteColor($c['line'] ?? null, 'border', self::CUSTOM_LINE_FIXED);
+
+        if ($variant === 'solid') {
+            $bg = $bg !== '' ? $bg : 'bg-forest';
+            $fg = $fg !== '' ? $fg : (class_exists(\App\Content\Palette::class) ? \App\Content\Palette::autoText($bg) : 'text-white');
+
+            return ($line !== '' ? $line : 'border-transparent') . ' ' . $bg . ' ' . $fg . ' hover:opacity-90';
+        }
+        $fg = $fg !== '' ? $fg : 'text-forest';
+        if ($variant === 'outline') {
+            return ($line !== '' ? $line : (self::lineFrom($fg) ?: 'border-forest')) . ' bg-transparent ' . $fg . ' hover:opacity-80';
+        }
+
+        return 'border-transparent bg-transparent ' . $fg . ' hover:opacity-80';
+    }
+
+    /** $compact (rilis 124): semua tombol berukuran XS (deretan pil): jarak rapat dan tidak pernah ditumpuk di layar kecil. */
+    public static function row(mixed $align, bool $stackMobile, bool $compact = false): string
     {
         $align = in_array($align, self::ALIGNS, true) ? $align : 'left';
+        $stackMobile = $stackMobile && ! $compact;
 
-        return 'flex flex-wrap gap-3 ' . ($stackMobile ? 'flex-col ' . self::ROW[$align][1] : self::ROW[$align][0]);
+        return 'flex flex-wrap ' . ($compact ? 'gap-2 ' : 'gap-3 ') . ($stackMobile ? 'flex-col ' . self::ROW[$align][1] : self::ROW[$align][0]);
     }
 }

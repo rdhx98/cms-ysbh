@@ -158,6 +158,59 @@ trait ManagesBlockStructure
         }
     }
 
+    /**
+     * Rilis 125: duplikat elemen di dalam kolom kartu. Salinan disisipkan TEPAT DI BAWAH elemen asal (kolom yang sama), dengan id baru
+     * (juga id item di dalam daftar, mis. tombol `itm_*`); isi dan gaya identik. Elemen dicari lewat id (bukan indeks) seperti
+     * removeElementFromColumn(). Batas CardPanel::MAX_ELEMENTS ditegakkan di sini, bukan hanya di tombol. Argumen tak sah = tidak berbuat apa-apa.
+     */
+    public function duplicateCardElement(string $blockId, int $cardIndex, string $columnId, string $elementId): void
+    {
+        $block = $this->content[$blockId] ?? null;
+        if (!is_array($block) || BlockPalette::canonical($block['type'] ?? '') !== 'card-builder') {
+            return;
+        }
+        $columns = $block['data']['cards'][$cardIndex]['layout']['children'] ?? null;
+        if (!is_array($columns)) {
+            return;
+        }
+        foreach ($columns as $c => $column) {
+            if (!is_array($column) || ($column['id'] ?? null) !== $columnId) {
+                continue;
+            }
+            $elements = is_array($column['children'] ?? null) ? array_values($column['children']) : [];
+            if (count($elements) >= CardPanel::MAX_ELEMENTS) {
+                return;
+            }
+            foreach ($elements as $i => $el) {
+                if (!is_array($el) || ($el['id'] ?? null) !== $elementId) {
+                    continue;
+                }
+                $copy = $el;
+                $copy['id'] = 'el_' . Str::random(10);
+                // id item di dalam data elemen (daftar tombol: `itm_*`) juga dibuat baru, supaya salinan tidak berbagi id dengan aslinya
+                $fresh = function (mixed $node) use (&$fresh): mixed {
+                    if (!is_array($node)) {
+                        return $node;
+                    }
+                    foreach ($node as $k => $v) {
+                        $node[$k] = $k === 'id' && is_string($v) && str_starts_with($v, 'itm_')
+                            ? 'itm_' . substr(bin2hex(random_bytes(5)), 0, 8)
+                            : $fresh($v);
+                    }
+
+                    return $node;
+                };
+                $copy['data'] = $fresh($copy['data'] ?? []);
+                array_splice($elements, $i + 1, 0, [$copy]);
+                $this->content[$blockId]['data']['cards'][$cardIndex]['layout']['children'][$c]['children'] = array_values($elements);
+
+                return;
+            }
+
+            return;
+        }
+    }
+
     /** Geser kartu satu posisi di dalam blok kartu. $delta: -1 ke awal, +1 ke akhir. */
     public function moveCard(string $blockId, int $cardIndex, int $delta): void
     {

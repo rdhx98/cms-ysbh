@@ -45,8 +45,8 @@
     >
       {{-- Rilis 107: hiasan latar (SVG sebaris, disaring SvgSanitizer). Diposisikan mutlak di dalam pembungkus pemotong seukuran seksi,
            jadi tidak menambah tinggi seksi. Kosong bila SVG tidak terbaca. CSS kecilnya ikut dicetak di tiap hiasan (tanpa @once: aman untuk Octane, ganda tidak berbahaya). --}}
-      @if (! empty($section['ornament']))
-        @php $ornamentHtml = \App\Content\Blocks\SectionOrnament::html($section['ornament'], 'o' . $section['ornament']['media_id'] . 's' . $loop->index . '-'); @endphp
+      @if (! empty($section['ornaments']))
+        @php $ornamentHtml = \App\Content\Blocks\SectionOrnament::stack($section['ornaments'], $loop->index); @endphp
         @if ($ornamentHtml !== '')
           {!! \App\Content\Blocks\SectionOrnament::css() !!}
           {!! $ornamentHtml !!}

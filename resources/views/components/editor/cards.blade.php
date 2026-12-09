@@ -106,6 +106,7 @@
                     </button>
                     <button type="button" title="Naik" class="{{ $btn }}" x-bind:disabled="ei === 0" x-on:click="act('moveCardElement', ci, co, ei, 'up')">{!! $up !!}</button>
                     <button type="button" title="Turun" class="{{ $btn }}" x-bind:disabled="ei === elements(col).length - 1" x-on:click="act('moveCardElement', ci, co, ei, 'down')">{!! $down !!}</button>
+                    <button type="button" title="Duplikat elemen (disisipkan di bawahnya)" class="{{ $btn }}" x-bind:disabled="elements(col).length >= limits.elements" x-on:click="duplicateElement(ci, col, el)" data-duplicate-element>{!! $copy !!}</button>
                     <button type="button" title="Hapus elemen" class="{{ $dangerBtn }}" x-on:click="removeElement(ci, col, el)">{!! $trash !!}</button>
                   </li>
                 </template>

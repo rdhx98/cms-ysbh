@@ -12,6 +12,10 @@
   $isLive = $live ?? ! config('cms.editor.defer_style_sync', false);
   $prefix = "'" . $field->key . ".' + i";
   $itemLabel = $x['itemLabel'] ?? 'item';
+  // Rilis 122: daftar yang urutannya = urutan tumpukan (hiasan latar). Tanda depan/belakang + petunjuk + judul tombol sesuai arah tumpukan.
+  $stack = $x['stack'] ?? null;
+  $upTitle = $stack ? 'Ke belakang' : 'Naik';
+  $downTitle = $stack ? 'Ke depan' : 'Turun';
   $btn = 'rounded p-1 text-gray-400 outline-none hover:bg-gray-100 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-30';
 @endphp
 
@@ -29,6 +33,10 @@
     >+ Tambah {{ $itemLabel }}</button>
   </div>
 
+  @if ($stack && ! empty($stack['hint']))
+    <p class="text-xxs leading-snug text-gray-500">{{ $stack['hint'] }}</p>
+  @endif
+
   <p x-show="items.length === 0" x-cloak class="rounded-lg bg-gray-50 p-3 text-xs text-gray-500">Belum ada {{ $itemLabel }}. Tekan "Tambah {{ $itemLabel }}".</p>
 
   <template x-for="(item, i) in items" x-bind:key="i">
@@ -37,11 +45,19 @@
         <button type="button" x-on:click="toggle(i)" x-bind:aria-expanded="open === i" class="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left">
           <svg class="h-3 w-3 shrink-0 text-gray-400 transition-transform" x-bind:class="open === i ? 'rotate-90' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
           <span class="truncate text-xs font-semibold text-gray-700" x-text="(i + 1) + '. ' + summary(item)"></span>
+          @if ($stack)
+            <span
+              x-show="items.length > 1 && (i === 0 || i === items.length - 1)"
+              x-cloak
+              class="ml-auto shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500"
+              x-text="i === items.length - 1 ? @js($stack['front'] ?? 'Paling depan') : @js($stack['back'] ?? 'Paling belakang')"
+            ></span>
+          @endif
         </button>
-        <button type="button" title="Naik" class="{{ $btn }}" x-bind:disabled="i === 0" x-on:click="move(i, -1)">
+        <button type="button" title="{{ $upTitle }}" class="{{ $btn }}" x-bind:disabled="i === 0" x-on:click="move(i, -1)">
           <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6" /></svg>
         </button>
-        <button type="button" title="Turun" class="{{ $btn }}" x-bind:disabled="i === items.length - 1" x-on:click="move(i, 1)">
+        <button type="button" title="{{ $downTitle }}" class="{{ $btn }}" x-bind:disabled="i === items.length - 1" x-on:click="move(i, 1)">
           <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
         </button>
         <button type="button" title="Duplikat" class="{{ $btn }}" x-bind:disabled="items.length >= max" x-on:click="duplicate(i)">

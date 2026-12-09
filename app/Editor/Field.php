@@ -56,9 +56,17 @@ final class Field
      *
      * @param Field[] $fields
      */
-    public static function repeater(string $key, string $label, array $fields, array $itemDefaults, int $max = 12, string $itemLabel = 'Item'): self
+    public static function repeater(string $key, string $label, array $fields, array $itemDefaults, int $max = 12, string $itemLabel = 'Item', ?array $when = null, ?array $stack = null): self
     {
-        return new self('repeater', $key, $label, [], null, null, ['fields' => $fields, 'defaults' => $itemDefaults, 'max' => $max, 'itemLabel' => $itemLabel]);
+        // $when (rilis 121): daftar hanya tampil bila syarat [key, nilai] terpenuhi (format sama dengan kontrol lain)
+        // $stack (rilis 122): urutan item = urutan TUMPUKAN. [front, back, hint]: tiap item diberi tanda "paling depan" / "paling belakang" (hanya bila
+        // item lebih dari satu), ditambah satu kalimat petunjuk di bawah judul daftar; tombol naik/turun diberi judul sesuai arah tumpukan.
+        $extra = ['fields' => $fields, 'defaults' => $itemDefaults, 'max' => $max, 'itemLabel' => $itemLabel];
+        if ($stack !== null) {
+            $extra['stack'] = $stack;
+        }
+
+        return new self('repeater', $key, $label, [], null, $when, $extra);
     }
 
     /** Tautan: jenis (halaman, artikel, berkas, URL, telepon, surel, anchor) + tujuannya. Nilai: {kind, ref, ref_label, media_id, url, new_tab}. */

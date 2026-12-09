@@ -17,12 +17,15 @@ namespace App\Content\Blocks;
  *   align           text-left | text-center | text-right | text-justify | "" (bawaan = ikuti kolom; klik lagi = kembali ke ikuti kolom). Bila dipilih,
  *                   elemen dibuat selebar kolom (w-full), kalau tidak, kotaknya selebar teks dan rata tidak terlihat.
  * Semua elemen: margin  mb-0 | mb-2 | mb-3 | mb-4 | mb-6 (panel); renderer juga menerima mb-1 mb-1.5 mb-5 mb-8 (data lama).
+ * Garis pemisah (rilis 124, data.style): color border-{slot palet}|border-white|border-gray-200 | thick border-t|border-t-2|border-t-4 | line border-solid|border-dashed|border-dotted
+ *                   opacity opacity-20|40|60|100 | width w-full|w-1/2|w-12 | top mt-0|mt-1|mt-2|mt-4 | margin (jarak bawah, seperti elemen lain). Tanpa konten.
  * Gambar (data.style): ratio auto|1/1|4/3|3/2|16/9, fit cover|contain, radius, shadow (bool, bawaan mati; rilis 100).
  *
  * Kelas yang harus terbaca pemindai Tailwind (ditulis utuh):
  * text-[11px] text-[13px] text-[15px] text-[18px] text-[21px] text-[28px] text-[16px] md:text-[18px] text-[18px] md:text-[21px] text-[22px] md:text-[28px] font-normal font-semibold font-bold italic underline line-through
  * text-left text-center text-right text-justify w-full uppercase lowercase capitalize normal-case mb-0 mb-1 mb-1.5 mb-2 mb-3 mb-4 mb-5 mb-6 mb-8 aspect-square aspect-[4/3] aspect-[3/2] aspect-video
  * object-cover object-contain rounded-none rounded-lg rounded-2xl rounded-full w-full
+ * h-0 border-t border-t-2 border-t-4 border-solid border-dashed border-dotted border-white border-gray-200 opacity-20 opacity-40 opacity-60 opacity-100 w-1/2 w-12 mt-0 mt-1 mt-2 mt-4
  */
 final class ElementStyle
 {
@@ -118,6 +121,16 @@ final class ElementStyle
     ];
 
     public const GLASS_BLUR_DEFAULT = 'sedang';
+
+    /** Garis pemisah (rilis 124): nilai tersimpan => label panel. Kelas ditulis utuh agar terbaca pemindai Tailwind. */
+    public const DIVIDER_THICK = ['border-t' => '1 px', 'border-t-2' => '2 px', 'border-t-4' => '4 px'];
+    public const DIVIDER_LINE = ['border-solid' => 'Lurus', 'border-dashed' => 'Putus-putus', 'border-dotted' => 'Titik'];
+    public const DIVIDER_OPACITY = ['opacity-20' => '20%', 'opacity-40' => '40%', 'opacity-60' => '60%', 'opacity-100' => '100%'];
+    public const DIVIDER_WIDTH = ['w-full' => 'Penuh', 'w-1/2' => 'Setengah', 'w-12' => 'Pendek'];
+    public const DIVIDER_TOP = ['mt-0' => '0', 'mt-1' => 'Rapat', 'mt-2' => 'Kecil', 'mt-4' => 'Sedang'];
+    public const DIVIDER_FIXED_COLORS = ['border-white', 'border-gray-200'];
+    public const DIVIDER_COLOR_DEFAULT = 'border-forest';
+    public const DIVIDER_DEFAULTS = ['color' => 'border-forest', 'thick' => 'border-t', 'line' => 'border-solid', 'opacity' => 'opacity-20', 'width' => 'w-full', 'top' => 'mt-1', 'margin' => 'mb-3'];
 
     public const RATIO_DEFAULT = 'auto';
 
@@ -224,6 +237,32 @@ final class ElementStyle
     public static function margin(mixed $value, bool $text = false): string
     {
         return self::pick($value, self::MARGIN_OK, $text ? self::MARGIN_TEXT : self::MARGIN_OTHER);
+    }
+
+    /**
+     * Kelas elemen Garis pemisah (rilis 124). Nilai di luar daftar jatuh ke bawaan; warna = slot palet (nama lama dinormalkan) atau DIVIDER_FIXED_COLORS.
+     * Garis digambar sebagai batas atas kotak setinggi nol (h-0), jadi gaya putus-putus/titik dan ketebalan memakai properti garis tepi biasa.
+     *
+     * @param array<mixed> $style
+     */
+    public static function divider(array $style): string
+    {
+        $color = $style['color'] ?? null;
+        if (! (is_string($color) && in_array($color, self::DIVIDER_FIXED_COLORS, true))) {
+            $slot = is_string($color) && str_starts_with($color, 'border-') && class_exists(\App\Content\Palette::class) ? \App\Content\Palette::slotFor(substr($color, 7)) : null;
+            $color = $slot !== null ? 'border-' . $slot : self::DIVIDER_COLOR_DEFAULT;
+        }
+
+        return implode(' ', [
+            'h-0',
+            self::pick($style['width'] ?? null, array_keys(self::DIVIDER_WIDTH), self::DIVIDER_DEFAULTS['width']),
+            self::pick($style['top'] ?? null, array_keys(self::DIVIDER_TOP), self::DIVIDER_DEFAULTS['top']),
+            self::margin($style['margin'] ?? null),
+            self::pick($style['thick'] ?? null, array_keys(self::DIVIDER_THICK), self::DIVIDER_DEFAULTS['thick']),
+            self::pick($style['line'] ?? null, array_keys(self::DIVIDER_LINE), self::DIVIDER_DEFAULTS['line']),
+            $color,
+            self::pick($style['opacity'] ?? null, array_keys(self::DIVIDER_OPACITY), self::DIVIDER_DEFAULTS['opacity']),
+        ]);
     }
 
     /**

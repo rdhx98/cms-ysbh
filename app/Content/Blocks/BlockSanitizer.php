@@ -167,7 +167,7 @@ final class BlockSanitizer
                 'label' => self::locales($b['label'] ?? [], $locales, 60),
                 'link' => self::link($kind, $link),
                 'variant' => in_array($b['variant'] ?? null, ButtonStyle::VARIANTS, true) ? $b['variant'] : 'solid',
-                'color' => in_array($b['color'] ?? null, ButtonStyle::COLORS, true) ? $b['color'] : 'foresty',
+                'color' => in_array($b['color'] ?? null, ButtonStyle::COLORS, true) || ($b['color'] ?? null) === ButtonStyle::COLOR_CUSTOM ? $b['color'] : 'foresty',
                 'size' => in_array($b['size'] ?? null, ButtonStyle::SIZES, true) ? $b['size'] : 'md',
                 'icon' => is_string($b['icon'] ?? null) && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $b['icon']) && strlen($b['icon']) <= 40 ? $b['icon'] : '',
                 'icon_position' => ($b['icon_position'] ?? null) === 'right' ? 'right' : 'left',
@@ -175,7 +175,7 @@ final class BlockSanitizer
             // Rilis 102: aksi "salin teks". Kunci baru ini hanya ditulis bila ada di masukan, supaya data lama (tanpa kunci ini) lolos
             // pembersih TANPA berubah. Hanya 'copy' yang dikenal; selain itu tautan biasa.
             if (array_key_exists('action', $b)) {
-                $item['action'] = $b['action'] === 'copy' ? 'copy' : 'link';
+                $item['action'] = in_array($b['action'], ['copy', 'none'], true) ? $b['action'] : 'link'; // rilis 124: 'none' = pil tanpa aksi
             }
             if (array_key_exists('copy_text', $b)) {
                 $item['copy_text'] = self::copyText($b['copy_text']);
@@ -186,6 +186,12 @@ final class BlockSanitizer
             // Rilis 103: kebulatan sudut; ditulis hanya bila ada di masukan (data lama tidak berubah). Di luar daftar = pil (bawaan).
             if (array_key_exists('radius', $b)) {
                 $item['radius'] = is_string($b['radius']) && isset(ButtonStyle::RADII[$b['radius']]) ? $b['radius'] : ButtonStyle::RADIUS_DEFAULT;
+            }
+            // Rilis 124: warna Kustom (latar, teks, garis) dari palet; ditulis hanya bila ada di masukan. Tidak sah = '' (ikuti aturan bawaan).
+            foreach (['bg' => ['bg', ButtonStyle::CUSTOM_BG_FIXED], 'fg' => ['text', ButtonStyle::CUSTOM_FG_FIXED], 'line' => ['border', ButtonStyle::CUSTOM_LINE_FIXED]] as $key => [$prefix, $fixed]) {
+                if (array_key_exists($key, $b)) {
+                    $item[$key] = ButtonStyle::paletteColor($b[$key], $prefix, $fixed);
+                }
             }
             $buttons[] = $item;
         }

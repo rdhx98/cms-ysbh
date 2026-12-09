@@ -83,7 +83,7 @@
       @break
 
     @case('text')
-      <x-editor.text :rel="$key" :rel-expr="$relExpr" :label="$field->label" :placeholder="$x['placeholder'] ?? ''" :maxlength="$x['maxlength'] ?? null" :upper="$x['upper'] ?? false" :slug="$x['slug'] ?? false" class="w-full" />
+      <x-editor.text :rel="$key" :rel-expr="$relExpr" :label="$field->label" :placeholder="$x['placeholder'] ?? ''" :maxlength="$x['maxlength'] ?? null" :upper="$x['upper'] ?? false" :slug="$x['slug'] ?? false" :type="$x['type'] ?? 'text'" :max="$x['max'] ?? null" :step="$x['step'] ?? null" class="w-full" />
       @break
 
     @case('media')

@@ -1263,7 +1263,16 @@ export function registerEditor(Alpine) {
       const text = typeof label === 'string' ? label : label && (label[loc] || Object.values(label).find((x) => typeof x === 'string' && x.trim()))
       const kinds = { page: 'halaman', article: 'artikel', file: 'berkas', url: 'URL', tel: 'telepon', mailto: 'surel', anchor: 'anchor' }
       const kind = item && item.link && kinds[item.link.kind]
-      return (String(text || '').trim() || '(tanpa teks)') + (kind ? ' · ' + kind : '')
+      // Rilis 121: lapis hiasan latar tidak punya teks; judul barisnya = nama berkas SVG-nya
+      let file = ''
+      if (!text && item && item.svg && typeof item.svg.url === 'string' && item.svg.url) {
+        try {
+          file = decodeURIComponent(item.svg.url.split('?')[0].split('/').pop() || '')
+        } catch (e) {
+          file = ''
+        }
+      }
+      return (String(text || '').trim() || file || (item && item.svg ? '(belum ada berkas)' : '(tanpa teks)')) + (kind ? ' · ' + kind : '')
     },
   }))
 
@@ -1978,6 +1987,12 @@ export function registerEditor(Alpine) {
     removeElement(ci, col, el) {
       if (!col || !col.id || !el || !el.id) return
       return this.act('removeElementFromColumn', ci, col.id, el.id)
+    },
+    // Rilis 125: salinan elemen disisipkan tepat di bawah elemen asal (aksi server duplicateCardElement; batas jumlah ditegakkan di sana juga)
+    duplicateElement(ci, col, el) {
+      if (!col || !col.id || !el || !el.id) return
+      if (this.elements(col).length >= this.limits.elements) return
+      return this.act('duplicateCardElement', ci, col.id, el.id)
     },
     addElement(ci, col, type) {
       if (!type || !col || !col.id) return

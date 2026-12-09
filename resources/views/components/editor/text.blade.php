@@ -10,6 +10,8 @@
   'slug' => false,
   'live' => null,
   'type' => 'text',
+  'max' => null,
+  'step' => null,
   'rows' => null,
 ])
 
@@ -35,7 +37,7 @@
   @else
     <input
       type="{{ $type }}"
-      @if ($type === 'number') inputmode="numeric" min="0" @endif
+      @if ($type === 'number') inputmode="decimal" min="0" @if ($max !== null) max="{{ $max }}" @endif @if ($step !== null) step="{{ $step }}" @endif @endif
       placeholder="{{ $placeholder }}"
       @if ($maxlength) maxlength="{{ $maxlength }}" @endif
       x-bind:value="vAt('')"

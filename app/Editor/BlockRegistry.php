@@ -87,7 +87,42 @@ final class BlockRegistry
             'copy_text' => '',
             'copied_label' => '@locales',
             'radius' => ButtonStyle::RADIUS_DEFAULT,
+            // Rilis 124: warna Kustom dari palet (dipakai bila color = custom); kosong = aturan bawaan
+            'bg' => '',
+            'fg' => '',
+            'line' => '',
         ];
+    }
+
+    /** Rilis 121: kontrol SATU lapis hiasan tambahan (kunci relatif terhadap item; sama dengan kontrol lapis dasar tanpa awalan orn_). */
+    private static function ornamentLayerFields(): array
+    {
+        $colors = \App\Editor\PaletteOptions::colors('eyebrow_colors');
+        $d = SectionOrnament::DEFAULTS;
+
+        return [
+            Field::media('svg', 'Berkas SVG', 'svg', null, 'Pilih SVG dari File Manager'),
+            Field::segmented('x', 'Posisi Horizontal (pada "Selebar seksi": sisi yang dipertahankan di layar sempit)', self::opts(SectionOrnament::X), $d['x']),
+            Field::segmented('y', 'Posisi Vertikal', self::opts(SectionOrnament::Y), $d['y']),
+            Field::segmented('edge', 'Terhadap Tepi Seksi', self::opts(SectionOrnament::EDGE), $d['edge']),
+            Field::segmented('anchor', 'Patokan Pinggir', self::opts(SectionOrnament::ANCHOR), $d['anchor']),
+            Field::segmented('size', 'Ukuran', self::opts(SectionOrnament::SIZE), $d['size']),
+            Field::segmented('motion', 'Gerak', self::opts(SectionOrnament::MOTION), $d['motion']),
+            Field::segmented('color', 'Warna', self::opts(SectionOrnament::COLOR), $d['color']),
+            Field::swatches('c1', 'Warna 1', $colors, $d['c1'], 'hex', ['color', ['satu', 'dua']]),
+            Field::swatches('c2', 'Warna 2', $colors, $d['c2'], 'hex', ['color', 'dua']),
+            Field::segmented('opacity', 'Kepekatan', array_map(fn (int $o) => ['value' => $o, 'label' => $o . '%'], SectionOrnament::OPACITY), $d['opacity']),
+            // Rilis 123: titik putar (hanya berarti bila lapis berputar). Kustom = % lebar / tinggi GAMBAR, mis. pusat matahari.
+            Field::segmented('pivot', 'Titik Putar', self::opts(SectionOrnament::PIVOT), $d['pivot'], ['motion', ['putar-pelan', 'putar']]),
+            Field::text('px', 'Titik putar: X (% dari lebar gambar, 0-100)', ['type' => 'number', 'max' => 100, 'step' => 0.1], ['pivot', 'kustom'])->withAnd(['motion', ['putar-pelan', 'putar']]),
+            Field::text('py', 'Titik putar: Y (% dari tinggi gambar, 0-100)', ['type' => 'number', 'max' => 100, 'step' => 0.1], ['pivot', 'kustom'])->withAnd(['motion', ['putar-pelan', 'putar']]),
+        ];
+    }
+
+    /** Nilai satu lapis baru: bawaan penyaring, tanpa berkas. */
+    private static function ornamentLayerDefaults(): array
+    {
+        return ['svg' => ['media_id' => null, 'url' => '']] + SectionOrnament::DEFAULTS;
     }
 
     private static function buttonRepeater(): Field
@@ -97,7 +132,7 @@ final class BlockRegistry
 
         return Field::repeater('data.buttons', 'Tombol', [
             Field::i18n('label', 'Teks Tombol'),
-            Field::segmented('action', 'Aksi', ['link' => 'Tautan', 'copy' => 'Salin teks'], 'link'),
+            Field::segmented('action', 'Aksi', ['link' => 'Tautan', 'copy' => 'Salin teks', 'none' => 'Tanpa aksi (pil)'], 'link'),
             Field::link('link', 'Tautan', $link),
             Field::toggle('link.new_tab', 'Buka di tab baru', $link),
             Field::text('copy_text', 'Teks yang disalin (mis. nomor rekening)', ['placeholder' => 'mis. 1234567890', 'maxlength' => 200], $copy),
@@ -109,8 +144,13 @@ final class BlockRegistry
                 self::dot('aurum', 'Aurum', 'bg-aurum'),
                 self::dot('charcoal', 'Charcoal', 'bg-charcoal'),
                 self::dot('white', 'Putih', 'bg-white', true),
+                self::dot('custom', 'Palet (pilih sendiri)', 'bg-gradient-to-r from-white to-charcoal', true), // palette-audit: abaikan (penanda pilihan Kustom, bukan warna)
             ], 'foresty'),
-            Field::segmented('size', 'Ukuran', ['sm' => 'S', 'md' => 'M', 'lg' => 'L'], 'md'),
+            // Rilis 124: warna dari palet; tampil hanya bila Warna = Palet. Latar hanya untuk gaya Isi, garis untuk gaya Isi dan Garis.
+            Field::swatches('bg', 'Warna Latar', \App\Editor\PaletteOptions::colors('card_bg_colors'), '', 'bg', ['color', 'custom'])->withAnd(['variant', 'solid']),
+            Field::swatches('fg', 'Warna Teks', \App\Editor\PaletteOptions::colors('text_colors'), '', 'text', ['color', 'custom']),
+            Field::swatches('line', 'Warna Garis (kosong = ikut warna teks pada gaya Garis, tanpa garis pada gaya Isi)', \App\Editor\PaletteOptions::colors('card_border_colors'), '', 'preview', ['color', 'custom'])->withAnd(['variant', ['solid', 'outline']]),
+            Field::segmented('size', 'Ukuran', ['xs' => 'XS', 'sm' => 'S', 'md' => 'M', 'lg' => 'L'], 'md'),
             // Rilis 103: kebulatan sudut (Siku / Agak bulat / Bulat / Pil); bawaan Pil = tampilan lama
             Field::segmented('radius', 'Sudut', self::shapes([
                 'none' => ['Siku', 'rounded-none'],
@@ -186,19 +226,12 @@ final class BlockRegistry
                     ['value' => 'py-16 sm:py-24', 'label' => 'Normal'],
                     ['value' => 'py-24 sm:py-[96px]', 'label' => 'Lebar'],
                 ], 'py-16 sm:py-24'),
-                // Rilis 107: Hiasan latar. SVG dari File Manager, dicetak sebaris (disaring) supaya warnanya bisa diganti dari palet. Bawaan MATI.
-                Field::toggle('data.orn_on', 'Hiasan latar (SVG)'),
-                Field::media('data.orn_svg', 'Berkas SVG', 'svg', ['data.orn_on', true], 'Pilih SVG dari File Manager'),
-                Field::segmented('data.orn_x', 'Hiasan: Posisi Horizontal', self::opts(SectionOrnament::X), SectionOrnament::DEFAULTS['x'], ['data.orn_on', true]),
-                Field::segmented('data.orn_y', 'Hiasan: Posisi Vertikal', self::opts(SectionOrnament::Y), SectionOrnament::DEFAULTS['y'], ['data.orn_on', true]),
-                Field::segmented('data.orn_edge', 'Hiasan: Terhadap Tepi Seksi', self::opts(SectionOrnament::EDGE), SectionOrnament::DEFAULTS['edge'], ['data.orn_on', true]),
-                Field::segmented('data.orn_anchor', 'Hiasan: Patokan Pinggir', self::opts(SectionOrnament::ANCHOR), SectionOrnament::DEFAULTS['anchor'], ['data.orn_on', true]),
-                Field::segmented('data.orn_size', 'Hiasan: Ukuran', self::opts(SectionOrnament::SIZE), SectionOrnament::DEFAULTS['size'], ['data.orn_on', true]),
-                Field::segmented('data.orn_motion', 'Hiasan: Gerak', self::opts(SectionOrnament::MOTION), SectionOrnament::DEFAULTS['motion'], ['data.orn_on', true]),
-                Field::segmented('data.orn_color', 'Hiasan: Warna', self::opts(SectionOrnament::COLOR), SectionOrnament::DEFAULTS['color'], ['data.orn_on', true]),
-                Field::swatches('data.orn_c1', 'Hiasan: Warna 1', \App\Editor\PaletteOptions::colors('eyebrow_colors'), SectionOrnament::DEFAULTS['c1'], 'hex', ['data.orn_color', ['satu', 'dua']])->withAnd(['data.orn_on', true]),
-                Field::swatches('data.orn_c2', 'Hiasan: Warna 2', \App\Editor\PaletteOptions::colors('eyebrow_colors'), SectionOrnament::DEFAULTS['c2'], 'hex', ['data.orn_color', 'dua'])->withAnd(['data.orn_on', true]),
-                Field::segmented('data.orn_opacity', 'Hiasan: Kepekatan', array_map(fn (int $o) => ['value' => $o, 'label' => $o . '%'], SectionOrnament::OPACITY), SectionOrnament::DEFAULTS['opacity'], ['data.orn_on', true]),
+                // Rilis 122: Hiasan latar = DAFTAR LAPIS saja (tanpa sakelar). Tidak ada lapis = tidak ada hiasan. Nomor 1 paling belakang, nomor terakhir
+                // paling depan; tombol naik/turun mengubah urutan tumpukan. Data lama (sakelar + lapis dasar) otomatis menjadi lapis nomor 1.
+                Field::repeater('data.orn_more', 'Hiasan latar (SVG), per lapis', self::ornamentLayerFields(), self::ornamentLayerDefaults(), SectionOrnament::MORE_MAX, 'lapis', null, [
+                    'front' => 'Paling depan', 'back' => 'Paling belakang',
+                    'hint' => 'Lapis nomor 1 paling belakang, nomor terakhir paling depan. Tombol ↑ memindah lapis ke arah belakang, ↓ ke arah depan. Untuk lanskap selebar layar: Ukuran "Selebar seksi", Vertikal Bawah, "Utuh di dalam", dan pengaturan yang sama di semua lapis.',
+                ]),
             ]),
 
             // Kolom. Tinggi baris grid = kolom TERTINGGI; kolom lain diregangkan sebesar itu, lalu isinya disejajarkan pada sumbu Y
@@ -482,6 +515,23 @@ final class BlockRegistry
                 'stack_mobile' => true,
                 'buttons' => [self::buttonItem()],
                 'style' => ['margin' => ElementStyle::MARGIN_OTHER],
+            ]),
+
+            // Rilis 124: garis pemisah di antara elemen kartu (teks, ikon, gambar, tombol, ...). Tanpa isi; hanya gaya.
+            new BlockType('divider', 'Garis Pemisah', 'separator-horizontal', 'element', [
+                Field::swatches('data.style.color', 'Warna Garis', array_merge(
+                    \App\Editor\PaletteOptions::colors('card_border_colors'),
+                    [['name' => 'Abu-abu', 'value' => 'border-gray-200', 'preview' => 'bg-gray-200', 'hex' => '#E5E7EB', 'group' => 'Dasar']],
+                ), ElementStyle::DIVIDER_COLOR_DEFAULT, 'preview'),
+                Field::segmented('data.style.opacity', 'Kekuatan', self::opts(ElementStyle::DIVIDER_OPACITY), ElementStyle::DIVIDER_DEFAULTS['opacity']),
+                Field::segmented('data.style.thick', 'Tebal', self::opts(ElementStyle::DIVIDER_THICK), ElementStyle::DIVIDER_DEFAULTS['thick']),
+                Field::segmented('data.style.line', 'Bentuk', self::opts(ElementStyle::DIVIDER_LINE), ElementStyle::DIVIDER_DEFAULTS['line']),
+                Field::segmented('data.style.width', 'Panjang', self::opts(ElementStyle::DIVIDER_WIDTH), ElementStyle::DIVIDER_DEFAULTS['width']),
+                Field::segmented('data.style.top', 'Jarak Atas', self::opts(ElementStyle::DIVIDER_TOP), ElementStyle::DIVIDER_DEFAULTS['top']),
+                self::elementMargin(),
+            ], defaults: [
+                'content' => [],
+                'style' => ElementStyle::DIVIDER_DEFAULTS,
             ]),
 
             new BlockType('accordion', 'FAQ / Akordion', 'list-chevrons-up-down', 'element', [

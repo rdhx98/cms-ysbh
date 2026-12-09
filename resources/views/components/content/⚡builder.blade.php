@@ -196,7 +196,7 @@ new class extends Component {
 
     // Satu-satunya pembaca `content`. HTML lama (artikel) diimpor sebagai satu blok Paragraf, bukan dibuang.
     $doc = ContentDocument::fromRaw($this->raw('content'), $this->activeLocales);
-    $this->content = MediaUrls::resolve($doc->blocks); // alamat gambar disegarkan dari media_id (rilis 45)
+    $this->content = MediaUrls::resolve(\App\Content\Blocks\SectionOrnament::migrateBlocks($doc->blocks)); // alamat gambar disegarkan dari media_id (rilis 45); hiasan latar bentuk lama -> lapis nomor 1 (rilis 122)
     $this->blockOrder = $doc->order;
     $this->settings = $doc->settings;
     $this->importedLegacy = $doc->imported;
