@@ -121,6 +121,61 @@
       <span class="{{ $section }}">Daftar isi</span>
       <x-editor.segmented path="settings.toc_position" :options="['left' => 'Kiri', 'right' => 'Kanan', 'hidden' => 'Sembunyikan']" default="right" :live="true" />
       <p class="text-[10px] leading-relaxed text-gray-400">Melayang di samping kolom isi, menyatu dengan latar halaman. Tampil di layar lebar saja (sisi kolom cukup lebar) dan menyingkir saat melewati gambar layar penuh.</p>
+
+      {{-- Rilis 126: ringkasan entri yang AKAN muncul (dihitung server dengan mesin yang sama dengan situs), plus peringatan. Klik entri = pilih bloknya. --}}
+      <div x-data="tocSummary()" x-init="start()" data-toc-summary class="mt-1 flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50 p-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold text-gray-500 uppercase">Akan tampil <span x-show="d" x-text="'(' + d.entries.filter((e) => ! e.empty).length + ')'"></span></span>
+          <button type="button" x-on:click="refresh()" class="text-foresty text-[10px] font-bold hover:underline" x-text="loading ? 'Memuat...' : 'Segarkan'"></button>
+        </div>
+
+        <template x-if="d && d.position === 'hidden'">
+          <p class="text-[10px] leading-relaxed text-gray-500">Daftar isi sedang disembunyikan (pilihan di atas). Entri di bawah tidak tampil di halaman.</p>
+        </template>
+
+        <template x-if="d && d.entries.length === 0">
+          <p class="text-[11px] leading-relaxed text-gray-600" data-toc-empty>Belum ada judul di daftar isi. Pilih sebuah Judul, lalu nyalakan "Tampilkan di daftar isi" di panel Properti.</p>
+        </template>
+
+        <ul x-show="d && d.entries.length" class="flex flex-col gap-1">
+          <template x-for="e in (d ? d.entries : [])" x-bind:key="e.id">
+            <li>
+              <button type="button" x-on:click="focus(e.id)" data-toc-entry class="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-left hover:border-gray-300">
+                <span class="block text-[12px] font-semibold text-gray-800" x-text="e.empty ? '(tanpa judul, tidak tampil)' : e.title" x-bind:class="e.empty ? 'text-amber-700' : ''"></span>
+                <span class="block text-[10px] text-gray-400" x-text="'#' + e.anchor"></span>
+                <span x-show="! e.empty && e.missing.length" class="mt-0.5 block text-[10px] font-semibold text-amber-700" x-text="'Terjemahan ' + e.missing.map((l) => l.toUpperCase()).join(', ') + ' belum diisi'"></span>
+              </button>
+            </li>
+          </template>
+        </ul>
+
+        <template x-if="d && d.duplicates.length">
+          <div class="rounded bg-amber-50 px-2 py-1.5 text-[10px] leading-relaxed text-amber-800" data-toc-warn-dup>
+            <b>Anchor kembar:</b>
+            <template x-for="x in d.duplicates" x-bind:key="x.anchor">
+              <button type="button" x-on:click="focus(x.ids[0])" class="mt-0.5 block text-left underline" x-text="'#' + x.anchor + ' dipakai ' + x.ids.length + ' blok'"></button>
+            </template>
+          </div>
+        </template>
+
+        <template x-if="d && d.dangling.length">
+          <div class="rounded bg-amber-50 px-2 py-1.5 text-[10px] leading-relaxed text-amber-800" data-toc-warn-dangling>
+            <b>Tautan anchor tanpa tujuan:</b>
+            <template x-for="x in d.dangling" x-bind:key="x.id + x.ref">
+              <button type="button" x-on:click="focus(x.id)" class="mt-0.5 block text-left underline" x-text="'#' + x.ref + ' tidak ada di halaman'"></button>
+            </template>
+          </div>
+        </template>
+
+        <template x-if="d && d.nested.length">
+          <div class="rounded bg-amber-50 px-2 py-1.5 text-[10px] leading-relaxed text-amber-800" data-toc-warn-nested>
+            <b>Tidak akan tampil:</b> blok bertanda daftar isi ini berada di dalam Kolom atau Grup. Pindahkan ke tingkat atas.
+            <template x-for="x in d.nested" x-bind:key="x.id">
+              <button type="button" x-on:click="focus(x.id)" class="mt-0.5 block text-left underline" x-text="'Pilih blok ' + x.id"></button>
+            </template>
+          </div>
+        </template>
+      </div>
     </div>
   @endif
 

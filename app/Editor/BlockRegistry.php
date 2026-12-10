@@ -91,6 +91,9 @@ final class BlockRegistry
             'bg' => '',
             'fg' => '',
             'line' => '',
+            // Rilis 127: efek kaca (kosong = mati) dan kekaburannya
+            'glass' => '',
+            'glass_blur' => ElementStyle::GLASS_BLUR_DEFAULT,
         ];
     }
 
@@ -101,6 +104,8 @@ final class BlockRegistry
         $d = SectionOrnament::DEFAULTS;
 
         return [
+            // Rilis 127: nama lapis (opsional) untuk judul baris daftar; kosong = nama berkas SVG
+            Field::text('name', 'Nama lapis (opsional; kosong = nama berkas)', ['placeholder' => 'mis. Awan belakang', 'maxlength' => SectionOrnament::NAME_MAX]),
             Field::media('svg', 'Berkas SVG', 'svg', null, 'Pilih SVG dari File Manager'),
             Field::segmented('x', 'Posisi Horizontal (pada "Selebar seksi": sisi yang dipertahankan di layar sempit)', self::opts(SectionOrnament::X), $d['x']),
             Field::segmented('y', 'Posisi Vertikal', self::opts(SectionOrnament::Y), $d['y']),
@@ -122,7 +127,7 @@ final class BlockRegistry
     /** Nilai satu lapis baru: bawaan penyaring, tanpa berkas. */
     private static function ornamentLayerDefaults(): array
     {
-        return ['svg' => ['media_id' => null, 'url' => '']] + SectionOrnament::DEFAULTS;
+        return ['name' => '', 'svg' => ['media_id' => null, 'url' => '']] + SectionOrnament::DEFAULTS;
     }
 
     private static function buttonRepeater(): Field
@@ -158,6 +163,9 @@ final class BlockRegistry
                 'md' => ['Bulat', 'rounded-xl'],
                 'full' => ['Pil', 'rounded-full'],
             ]), ButtonStyle::RADIUS_DEFAULT, null, ['compact' => true]),
+            // Rilis 127: kaca buram seperti kartu. Bila menyala, menggantikan Gaya dan Warna di atas (teks putih, atau Warna Teks bila Warna = Palet)
+            Field::segmented('glass', 'Efek Kaca (menggantikan Gaya dan Warna)', ['' => 'Mati', 'light' => 'Terang', 'dark' => 'Gelap'], ''),
+            Field::segmented('glass_blur', 'Kekaburan Kaca', ['halus' => 'Halus', 'sedang' => 'Sedang', 'kuat' => 'Kuat'], ElementStyle::GLASS_BLUR_DEFAULT, ['glass', ['light', 'dark']]),
             Field::icon('icon', 'Ikon (opsional)', '', true),
             Field::segmented('icon_position', 'Posisi ikon', ['left' => 'Kiri', 'right' => 'Kanan'], 'left', ['icon', true]),
         ], self::buttonItem(), 12, 'tombol');
@@ -205,11 +213,17 @@ final class BlockRegistry
                 Field::segmented('data.level', 'Level', ['h1' => 'H1', 'h2' => 'H2', 'h3' => 'H3'], 'h2'),
                 // Rilis 106: jarak antar baris Judul yang membungkus (dicetak pembungkus blok, lihat LineHeight)
                 Field::segmented('data.line_height', 'Jarak Antar Baris', \App\Content\Blocks\LineHeight::OPTIONS, \App\Content\Blocks\LineHeight::DEFAULT),
+                // Rilis 129: Lebar Teks (dicetak pembungkus blok, lihat TextMeasure); Penuh = tampilan lama
+                Field::segmented('data.measure', 'Lebar Teks', \App\Content\Blocks\ElementStyle::MEASURES, ''),
+                Field::segmented('data.measure_pos', 'Posisi Kotak Teks', \App\Content\Blocks\TextMeasure::POSITIONS, '', ['data.measure', ['max-w-[75ch]', 'max-w-[60ch]', 'max-w-[45ch]']]),
                 Field::segmented('data.margin_bottom', 'Jarak Bawah', self::marginBottom(), 'mb-4 md:mb-6'),
             ]),
 
             new BlockType('paragraph', 'Paragraf', 'text-align-start', 'block', [
                 Field::rich('data.text', 'Paragraf', multi: true),
+                // Rilis 129: Lebar Teks (dicetak pembungkus blok, lihat TextMeasure); Penuh = tampilan lama
+                Field::segmented('data.measure', 'Lebar Teks', \App\Content\Blocks\ElementStyle::MEASURES, ''),
+                Field::segmented('data.measure_pos', 'Posisi Kotak Teks', \App\Content\Blocks\TextMeasure::POSITIONS, '', ['data.measure', ['max-w-[75ch]', 'max-w-[60ch]', 'max-w-[45ch]']]),
                 Field::segmented('data.margin_bottom', 'Jarak Bawah', self::marginBottom(), 'mb-4 md:mb-6'),
             ]),
 
@@ -377,6 +391,8 @@ final class BlockRegistry
                 Field::i18n('data.content', 'Teks', multi: true, rows: 2),
                 Field::toggle('data.style.is_pill', 'Mode Pill'),
                 Field::select('data.style.font', 'Tipe Font', config('cms.fonts', []), 'font-fraunces', $notPill, ['font' => true]),
+                // Rilis 129: Warna Teks tepat di samping Tipe Font (panel gaya mengalir ke samping; Tipe Font tersembunyi pada Pill, Warna Teks tetap)
+                Field::swatches('data.style.color', 'Warna Teks', \App\Editor\PaletteOptions::colors('text_colors'), 'text-ink-soft', 'text'),
                 // Rilis 69: enam ukuran; ketebalan = satu pilihan; efek boleh digabung; huruf = tiga tombol "Aa" (klik lagi = normal)
                 Field::segmented('data.style.size', 'Ukuran', ElementStyle::SIZES, ElementStyle::SIZE_DEFAULT, $notPill),
                 Field::segmented('data.style.weight', 'Ketebalan', ElementStyle::WEIGHTS, ElementStyle::WEIGHT_DEFAULT, $notPill),
@@ -397,15 +413,16 @@ final class BlockRegistry
                     ['value' => 'text-right', 'icon' => 'align-right', 'title' => 'Rata kanan'],
                     ['value' => 'text-justify', 'icon' => 'align-justify', 'title' => 'Rata kiri-kanan'],
                 ], 'one', ''),
+                // Rilis 127: lebar maksimum teks (satuan ch). Penuh = selebar kolom (tampilan lama). Tidak berlaku untuk pill.
+                Field::segmented('data.style.measure', 'Lebar Teks', ElementStyle::MEASURES, ElementStyle::MEASURE_DEFAULT, $notPill),
                 // Rilis 61: semua warna dari palet (nilai tersimpan bg-{slot}); nama lama (bg-goldy-soft) tetap tampil terpilih pada slotnya.
                 Field::swatches('data.style.pill_bg', 'Warna Latar Pill', \App\Editor\PaletteOptions::colors('mini_bg_colors'), 'bg-aurum-soft', 'bg', $isPill),
                 Field::segmented('data.style.pill_radius', 'Bentuk Pill', ['rounded-md' => 'Bulat Sedikit', 'rounded-full' => 'Lingkaran'], 'rounded-md', $isPill),
-                Field::swatches('data.style.color', 'Warna Teks', \App\Editor\PaletteOptions::colors('text_colors'), 'text-ink-soft', 'text'),
                 self::elementMargin(true),
             ], defaults: [
                 'content' => '@locales',
                 'style' => [
-                    'is_pill' => false, 'font' => 'font-jakarta', 'weight' => 'font-normal', 'size' => 'text-[15px]', 'text_transform' => 'normal-case', 'effects' => [], 'align' => '',
+                    'is_pill' => false, 'font' => 'font-jakarta', 'weight' => 'font-normal', 'size' => 'text-[15px]', 'text_transform' => 'normal-case', 'effects' => [], 'align' => '', 'measure' => '',
                     'pill_bg' => 'bg-aurum-soft', 'pill_radius' => 'rounded-md', 'color' => 'text-ink-soft', 'margin' => 'mb-2',
                 ],
             ]),
@@ -464,17 +481,29 @@ final class BlockRegistry
             new BlockType('profile_photo', 'Foto Profil', 'image', 'element', [
                 Field::media('data.content', 'Foto'),
                 Field::text('data.content.alt', 'Teks Alternatif', ['placeholder' => 'Teks Alternatif (Untuk SEO & Tunanetra)']),
+                // Rilis 130: pilihan terakhir = selebar kolom; pada rasio selain 1:1 hanya LEBAR yang dipakai (tinggi mengikuti rasio)
                 Field::segmented('data.style.size', 'Ukuran', self::sizeSquares([
                     'w-10 h-10 md:w-12 md:h-12' => ['Standar', 'h-2.5 w-2.5'],
                     'w-16 h-16 md:w-20 md:h-20' => ['Sedang', 'h-3.5 w-3.5'],
                     'w-24 h-24 md:w-32 md:h-32' => ['Besar', 'h-4 w-4'],
                     'w-32 h-32 md:w-48 md:h-48' => ['Paling Besar', 'h-5 w-5'],
+                    'w-full' => ['Selebar Kolom', 'h-3 w-7'],
                 ]), 'w-16 h-16 md:w-20 md:h-20', null, ['compact' => true]),
+                Field::segmented('data.style.ratio', 'Rasio', ElementStyle::AVATAR_RATIOS, ElementStyle::AVATAR_RATIO_DEFAULT),
+                // Lingkaran hanya untuk bingkai persegi. '' = data lama tanpa kunci rasio (dianggap 1:1).
                 Field::segmented('data.style.radius', 'Bentuk', self::shapes([
                     'rounded-md' => ['Kotak', 'rounded-md'],
                     'rounded-[20px]' => ['Agak Bulat', 'rounded-[8px]'],
                     'rounded-full' => ['Lingkaran', 'rounded-full'],
-                ]), 'rounded-full', null, ['compact' => true]),
+                ]), 'rounded-full', ['data.style.ratio', ['1/1', '']], ['compact' => true]),
+                Field::segmented('data.style.radius', 'Bentuk', self::shapes([
+                    'rounded-md' => ['Kotak', 'rounded-md'],
+                    'rounded-[20px]' => ['Agak Bulat', 'rounded-[8px]'],
+                ]), 'rounded-[20px]', ['data.style.ratio', ['4/5', '3/4', '2/3', '4/3', '3/2', '16/9']], ['compact' => true]),
+                Field::segmented('data.style.fit', 'Isi Bingkai', ElementStyle::FITS, ElementStyle::FIT_DEFAULT),
+                // Posisi fokus: bagian foto yang dipertahankan saat dipotong (mis. Atas agar wajah tidak terpotong)
+                Field::segmented('data.style.position', 'Posisi Fokus', ElementStyle::AVATAR_POSITIONS, ElementStyle::AVATAR_POSITION_DEFAULT, ['data.style.fit', ['cover', '']]),
+                Field::swatches('data.style.frame_bg', 'Warna Latar Bingkai', \App\Editor\PaletteOptions::colors('card_bg_colors'), ElementStyle::AVATAR_BG_DEFAULT, 'bg', ['data.style.fit', 'contain']),
                 Field::segmented('data.style.border', 'Garis Tepi', ['border-0' => 'Tanpa Garis', 'border-2' => 'Tipis (2px)', 'border-4' => 'Tebal (4px)'], 'border-0'),
                 Field::swatches('data.style.border_color', 'Warna Garis', array_merge(
                     \App\Editor\PaletteOptions::colors('card_border_colors'),
@@ -483,7 +512,11 @@ final class BlockRegistry
                 self::elementMargin(),
             ], defaults: [
                 'content' => ['url' => '', 'media_id' => null, 'alt' => ''],
-                'style' => ['size' => 'w-16 h-16 md:w-20 md:h-20', 'radius' => 'rounded-full', 'border' => 'border-0', 'border_color' => 'border-transparent', 'margin' => ElementStyle::MARGIN_OTHER],
+                'style' => [
+                    'size' => 'w-16 h-16 md:w-20 md:h-20', 'ratio' => ElementStyle::AVATAR_RATIO_DEFAULT, 'radius' => 'rounded-full',
+                    'fit' => ElementStyle::FIT_DEFAULT, 'position' => ElementStyle::AVATAR_POSITION_DEFAULT, 'frame_bg' => ElementStyle::AVATAR_BG_DEFAULT,
+                    'border' => 'border-0', 'border_color' => 'border-transparent', 'margin' => ElementStyle::MARGIN_OTHER,
+                ],
             ]),
 
             // Rilis 69: gambar biasa di dalam kartu (mengikuti ruang dalam kartu). Konten {url, media_id, alt, caption{id,en}, link, link_label}.
@@ -546,6 +579,20 @@ final class BlockRegistry
             ], defaults: [
                 'content' => ['question' => '@locales', 'answer' => '@locales'],
                 'style' => ['theme' => 'foresty', 'margin' => ElementStyle::MARGIN_OTHER],
+            ]),
+
+            // Rilis 129: Lipat / Selengkapnya. Penanda di kolom kartu: elemen di BAWAHNYA (kolom yang sama) terlipat di situs, satu tombol membuka/menutup.
+            // Di kanvas semuanya terbuka dan penanda tampil sebagai pita. Lihat CardCollapse.
+            new BlockType(\App\Content\Blocks\CardCollapse::TYPE, 'Lipat / Selengkapnya', 'chevrons-down-up', 'element', [
+                Field::i18n('data.content.more', 'Teks tombol buka (elemen di BAWAH elemen ini ikut terlipat)'),
+                Field::i18n('data.content.less', 'Teks tombol tutup'),
+                Field::segmented('data.style.look', 'Gaya Tombol', \App\Content\Blocks\CardCollapse::LOOKS, 'link'),
+                Field::segmented('data.style.align', 'Posisi Tombol', \App\Content\Blocks\CardCollapse::ALIGNS, 'start'),
+                Field::toggle('data.style.open', 'Terbuka dari awal'),
+                self::elementMargin(),
+            ], defaults: [
+                'content' => ['more' => '@locales', 'less' => '@locales'],
+                'style' => ['look' => 'link', 'align' => 'start', 'open' => false, 'margin' => ElementStyle::MARGIN_OTHER],
             ]),
         ];
 

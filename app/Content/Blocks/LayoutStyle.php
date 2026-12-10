@@ -96,6 +96,10 @@ final class LayoutStyle
         if (LineHeight::appliesTo($type)) {
             $cls .= ' ' . LineHeight::wrapperClass(['type' => $type, 'data' => $data]);
         }
+        // Rilis 129: Lebar Teks Judul/Paragraf (anak di kolom tidak melewati pembungkus sections.blade.php)
+        if (($m = TextMeasure::wrapperClass(['type' => $type, 'data' => $data])) !== '') {
+            $cls .= ' ' . $m;
+        }
 
         return $cls;
     }

@@ -10,7 +10,8 @@ namespace App\Content;
  *  - blok bertipe section_divider (juga ditulis section-divider) TIDAK dirender sendiri; ia menutup seksi berjalan dan membuka seksi baru
  *    dengan latar/warna teks/padding/anchor dari datanya;
  *  - seksi tanpa blok dibuang; seksi awal (sebelum divider pertama) bawaan: bg-paper, text-charcoal, py-16 sm:py-24;
- *  - blok ber-anchor yang berjudul (heading: data.text; divider: data.title) masuk daftar isi;
+ *  - daftar isi (rilis 126): blok bertanda `toc` = true masuk; `toc` = false tidak; tanpa tanda = aturan lama: blok ber-anchor yang
+ *    berjudul (heading: data.text; divider: data.title) masuk. Judul = data.toc_title (per bahasa) bila diisi, selain itu teks judulnya;
  *  - ID di urutan yang tidak punya blok dilewati.
  */
 final class SectionBuilder
@@ -42,19 +43,10 @@ final class SectionBuilder
             $block = $blocks[$blockId];
             $type = str_replace('-', '_', (string) ($block['type'] ?? ''));
 
-            if (!empty($block['anchor'])) {
-                $title = '';
-                if ($type === 'heading') {
-                    $title = self::plainTitle(self::text($block['data']['text'] ?? '', $lang));
-                } elseif ($type === 'section_divider') {
-                    $title = self::plainTitle(self::text($block['data']['title'] ?? '', $lang));
-                }
-                if (empty($title) && !empty($block['data']['title'])) {
-                    $title = self::plainTitle(self::text($block['data']['title'], $lang));
-                }
-                if (!empty(trim($title))) {
-                    $toc[] = ['title' => trim($title), 'anchor' => $block['anchor']];
-                }
+            // Rilis 126: aturan masuk daftar isi dan judulnya ada di tocEntry() (sakelar blok.toc, judul per bahasa data.toc_title);
+            // blok tanpa sakelar tetap mengikuti aturan lama: anchor terisi dan berjudul.
+            if (($entry = self::tocEntry($block, (string) $blockId, $lang)) !== null) {
+                $toc[] = $entry;
             }
 
             if ($type === 'section_divider') {
@@ -71,7 +63,8 @@ final class SectionBuilder
                     'bgClass' => $bgClass,
                     'textClass' => $textClass,
                     'padding' => $block['data']['padding'] ?? 'py-16 sm:py-24',
-                    'anchor' => $block['anchor'] ?? '',
+                    // sakelar daftar isi NYALA tanpa anchor: seksi memakai ID pemisahnya sebagai id (rilis 126)
+                    'anchor' => Blocks\TocEntry::flag($block) === true ? Blocks\TocEntry::anchor($block, (string) $blockId) : ($block['anchor'] ?? ''),
                     'dividerId' => (string) $blockId,
                     'blocks' => [],
                 ];
@@ -91,6 +84,55 @@ final class SectionBuilder
         }
 
         return ['sections' => $sections, 'toc' => $toc, 'tocPosition' => $tocPosition];
+    }
+
+    /**
+     * Satu entri daftar isi untuk sebuah blok, atau null bila blok itu tidak masuk / tidak berjudul.
+     * Tanpa sakelar `toc`: persis aturan lama (anchor terisi + judul bahasa ini). Dengan `toc` = true: judul yang kosong di bahasa ini
+     * dilengkapi dari bahasa lain (EN, ID, ...), dan anchor kosong diganti ID blok.
+     *
+     * @return array{title:string,anchor:string}|null
+     */
+    public static function tocEntry(array $block, string $blockId, string $lang): ?array
+    {
+        if (! Blocks\TocEntry::included($block)) {
+            return null;
+        }
+        $title = trim(self::tocTitle($block, $lang));
+        if (empty($title) && Blocks\TocEntry::flag($block) === true) {
+            foreach (Blocks\TocEntry::languages($block) as $other) {
+                if ($other !== $lang && ! empty($t = trim(self::tocTitle($block, $other)))) {
+                    $title = $t;
+                    break;
+                }
+            }
+        }
+        if (empty($title)) {
+            return null;
+        }
+
+        return ['title' => $title, 'anchor' => Blocks\TocEntry::anchor($block, $blockId)];
+    }
+
+    /** Judul daftar isi sebuah blok untuk SATU bahasa, tanpa cadangan bahasa: data.toc_title, lalu teks Judul / judul Pemisah Seksi / data.title. */
+    public static function tocTitle(array $block, string $lang): string
+    {
+        $type = str_replace('-', '_', strtolower((string) ($block['type'] ?? '')));
+        $data = is_array($block['data'] ?? null) ? $block['data'] : [];
+        if (($own = Blocks\TocEntry::own($data, $lang)) !== '') {
+            return $own;
+        }
+        $title = '';
+        if ($type === 'heading') {
+            $title = self::plainTitle(self::text($data['text'] ?? '', $lang));
+        } elseif ($type === 'section_divider') {
+            $title = self::plainTitle(self::text($data['title'] ?? '', $lang));
+        }
+        if (empty($title) && ! empty($data['title'])) {
+            $title = self::plainTitle(self::text($data['title'], $lang));
+        }
+
+        return $title;
     }
 
     /**

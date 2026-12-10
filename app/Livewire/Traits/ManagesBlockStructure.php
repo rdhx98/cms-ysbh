@@ -529,6 +529,105 @@ trait ManagesBlockStructure
         }
     }
 
+    // ------------------------------------------------------------------ daftar isi (rilis 126)
+
+    /**
+     * Sakelar "Tampilkan di daftar isi" pada Judul / Pemisah Seksi. NYALA: blok.toc = true, dan bila anchor masih kosong dibuat otomatis
+     * dari judulnya (EN lebih dulu, lalu ID), unik terhadap anchor dan ID blok lain; anchor yang sudah ada tidak pernah diubah (tautan
+     * lama tetap hidup, juga saat judul diedit). MATI: blok.toc = false; anchor dibiarkan (masih bisa menjadi tujuan tautan).
+     * Argumen datang dari browser: blok harus ada dan berjenis yang punya sakelar.
+     */
+    public function setBlockToc(string $blockId, bool $on): void
+    {
+        $block = $this->content[$blockId] ?? null;
+        if (! is_array($block) || ! \App\Content\Blocks\TocEntry::hasSwitch($block['type'] ?? '')) {
+            return;
+        }
+        $this->content[$blockId]['toc'] = $on;
+        $anchor = $block['anchor'] ?? '';
+        if (! $on || (is_string($anchor) && $anchor !== '')) {
+            return;
+        }
+
+        $this->structureAssignAutoAnchor($blockId);
+    }
+
+    /** Anchor otomatis dari judul blok (aturan rilis 126), unik terhadap anchor dan ID blok lain. Hanya dipanggil untuk blok yang anchornya kosong. */
+    private function structureAssignAutoAnchor(string $blockId): void
+    {
+        $block = $this->content[$blockId] ?? null;
+        if (! is_array($block)) {
+            return;
+        }
+        $taken = $this->structureAnchors();
+        foreach (array_keys($this->content) as $other) {
+            if ((string) $other !== $blockId) {
+                $taken[(string) $other] = true; // anchor yang sama dengan ID blok lain akan bentrok dengan id elemen cadangannya
+            }
+        }
+        $this->content[$blockId]['anchor'] = \App\Content\Blocks\TocEntry::autoAnchor(
+            $block,
+            $blockId,
+            $taken,
+            fn (string $lang): string => \App\Content\SectionBuilder::tocTitle($block, $lang),
+        );
+    }
+
+    // ------------------------------------------------------------------ daftar anchor untuk tautan (rilis 127)
+
+    /**
+     * Daftar tujuan untuk pemilih tautan jenis "Anchor (#)": blok tingkat atas halaman ini yang sudah punya anchor, ditambah Judul dan
+     * Pemisah Seksi BERJUDUL yang belum punya anchor (dipilih = anchor dibuat otomatis oleh ensureBlockAnchor). Urutan = urutan dokumen.
+     * Dihitung dari state yang dikirim browser bersama panggilan; tidak merender ulang.
+     *
+     * @return list<array{id:string,anchor:string,title:string,type:string,toc:bool}>
+     */
+    #[Renderless]
+    public function anchorChoices(): array
+    {
+        return \App\Content\AnchorChoices::build((array) $this->content, array_map('strval', (array) $this->blockOrder));
+    }
+
+    /**
+     * Pastikan sebuah Judul / Pemisah Seksi punya anchor dan kembalikan anchor-nya ('' bila blok tidak sah). Anchor yang sudah ada tidak
+     * pernah diubah. Anchor baru TIDAK menyalakan daftar isi: blok lama tanpa sakelar dikunci ke "tidak" supaya aturan lama
+     * ("anchor terisi = masuk daftar isi") tidak diam-diam memasukkannya.
+     */
+    public function ensureBlockAnchor(string $blockId): string
+    {
+        $block = $this->content[$blockId] ?? null;
+        if (! is_array($block) || ! \App\Content\Blocks\TocEntry::hasSwitch($block['type'] ?? '')) {
+            return '';
+        }
+        $anchor = $block['anchor'] ?? '';
+        if (is_string($anchor) && $anchor !== '') {
+            return $anchor;
+        }
+        if (! array_key_exists('toc', $block)) {
+            $this->content[$blockId]['toc'] = false;
+        }
+        $this->structureAssignAutoAnchor($blockId);
+
+        return (string) ($this->content[$blockId]['anchor'] ?? '');
+    }
+
+    /**
+     * Ringkasan daftar isi untuk panel Halaman (entri yang akan tampil, bahasa yang belum diisi, peringatan). Dihitung dari state
+     * yang dikirim browser bersama panggilan ini; tidak merender ulang apa pun.
+     *
+     * @return array<string,mixed>
+     */
+    #[Renderless]
+    public function tocSummary(): array
+    {
+        return \App\Content\TocOutline::build(
+            (array) $this->content,
+            array_map('strval', (array) $this->blockOrder),
+            (array) $this->settings,
+            $this->activeLocales !== [] ? array_values($this->activeLocales) : ['id', 'en'],
+        );
+    }
+
     // ------------------------------------------------------------------ pindah lintas level (rilis 43)
 
     /**

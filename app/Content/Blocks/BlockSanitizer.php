@@ -25,9 +25,21 @@ final class BlockSanitizer
                     $blocks[$id]['anchor'] = $anchor;
                 }
             }
+            // sakelar daftar isi (rilis 126): hanya true/false yang sah; nilai lain dibuang (kembali ke aturan lama: anchor terisi)
+            if (array_key_exists('toc', $block)) {
+                $toc = is_bool($block['toc']) ? $block['toc'] : filter_var($block['toc'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($toc === null) {
+                    unset($blocks[$id]['toc']);
+                } elseif ($toc !== $block['toc']) {
+                    $blocks[$id]['toc'] = $toc;
+                }
+            }
             $type = str_replace('_', '-', strtolower((string) ($block['type'] ?? '')));
             $data = is_array($block['data'] ?? null) ? $block['data'] : [];
             $clean = self::forType($type, $data, $locales);
+            if (class_exists(TocEntry::class) && TocEntry::hasSwitch($type)) {   // class_exists: pemasangan setengah jalan tidak boleh menjatuhkan penyimpanan
+                $clean = TocEntry::keep($clean);   // data.toc_title: teks polos per bahasa
+            }
             if ($clean !== $data || $type === 'button-builder') {
                 $blocks[$id]['data'] = $clean;
             }
@@ -192,6 +204,13 @@ final class BlockSanitizer
                 if (array_key_exists($key, $b)) {
                     $item[$key] = ButtonStyle::paletteColor($b[$key], $prefix, $fixed);
                 }
+            }
+            // Rilis 127: efek kaca (Mati '' | light | dark) dan kekaburannya; ditulis hanya bila ada di masukan. Tak sah = mati / bawaan.
+            if (array_key_exists('glass', $b)) {
+                $item['glass'] = is_string($b['glass']) && isset(ButtonStyle::GLASS[$b['glass']]) ? $b['glass'] : '';
+            }
+            if (array_key_exists('glass_blur', $b)) {
+                $item['glass_blur'] = is_string($b['glass_blur']) && isset(ElementStyle::GLASS_BLUR[$b['glass_blur']]) ? $b['glass_blur'] : ElementStyle::GLASS_BLUR_DEFAULT;
             }
             $buttons[] = $item;
         }

@@ -625,6 +625,86 @@ export function registerEditor(Alpine) {
   }))
 
   /**
+   * Kelompok "Daftar isi" di inspektur (rilis 126): keadaan sakelar, dan peringatan anchor kembar. Hanya bekerja untuk panel yang
+   * sedang aktif (ada ~25 panel di halaman; yang tidak aktif tidak menghitung apa pun).
+   * Sakelar memanggil server (setBlockToc) karena anchor otomatis dibuat di sana (unik terhadap seluruh halaman).
+   */
+  Alpine.data('tocGroup', (panel = null) => ({
+    busy: false,
+    get active() {
+      const s = Alpine.store('editor')
+      return !!s.base && s.id !== null && (panel === null || s.panel === panel)
+    },
+    get block() {
+      return (this.active && this.$wire.$get(Alpine.store('editor').base)) || {}
+    },
+    // Tanpa sakelar tersimpan = aturan lama: anchor terisi berarti masuk daftar isi
+    get on() {
+      const b = this.block
+      return typeof b.toc === 'boolean' ? b.toc : !!b.anchor
+    },
+    // id elemen sebuah blok = anchor, atau ID blok bila anchor kosong tetapi sakelar menyala
+    get dup() {
+      if (!this.active) return false
+      const id = Alpine.store('editor').id
+      const mine = effectiveAnchor(id, this.block)
+      if (!mine) return false
+      const all = this.$wire.content || {}
+      return Object.entries(all).some(([k, b]) => k !== id && effectiveAnchor(k, b) === mine)
+    },
+    async toggle(v) {
+      const id = Alpine.store('editor').id
+      if (!id || this.busy) return
+      this.busy = true
+      try {
+        await this.$wire.setBlockToc(id, !!v)
+      } finally {
+        this.busy = false
+      }
+    },
+  }))
+
+  const effectiveAnchor = (id, b) => {
+    const a = b && typeof b.anchor === 'string' ? b.anchor : ''
+    return a !== '' ? a : b && b.toc === true ? id : ''
+  }
+
+  /**
+   * Ringkasan daftar isi di panel Halaman (rilis 126). Dihitung SERVER (TocOutline, mesin yang sama dengan situs), dimuat saat panel
+   * Halaman dibuka dan saat fokus blok berpindah (setelah mengedit judul lalu klik di tempat lain), tanpa render ulang halaman.
+   */
+  Alpine.data('tocSummary', () => ({
+    d: null,
+    loading: false,
+    timer: null,
+    start() {
+      const s = Alpine.store('editor')
+      this.$watch(() => s.tab, (t) => t === 'page' && this.later())
+      this.$watch(() => s.id, () => s.tab === 'page' && this.later())
+      this.later(0)
+    },
+    later(ms = 250) {
+      clearTimeout(this.timer)
+      this.timer = setTimeout(() => this.refresh(), ms)
+    },
+    async refresh() {
+      if (this.loading) return
+      this.loading = true
+      try {
+        this.d = await this.$wire.tocSummary()
+      } catch (e) {
+        // ringkasan hanya penolong: kegagalan tidak boleh mengganggu penyuntingan
+      } finally {
+        this.loading = false
+      }
+    },
+    focus(id) {
+      const b = (this.$wire.content || {})[id]
+      if (b) Alpine.store('editor').focusBlock(id, b.type)
+    },
+  }))
+
+  /**
    * Panel debug (<x-editor.debug>): memeriksa keutuhan pohon blok LANGSUNG dari state klien, tanpa menyimpan.
    * Padanan klien dari pemeriksaan tinker di DEBUG.md: yatim, ID hantu, dan blok tanpa kunci id.
    */
@@ -1287,6 +1367,11 @@ export function registerEditor(Alpine) {
       searching: false,
       open: false,
       _seq: 0,
+      // Rilis 127: daftar anchor halaman ini untuk jenis "Anchor (#)"
+      anchors: [],
+      anchorsLoaded: false,
+      anchorsBusy: false,
+      anchorOpen: false,
       get link() {
         return (this.p && this.$wire.$get(this.p)) || {}
       },
@@ -1308,6 +1393,11 @@ export function registerEditor(Alpine) {
       },
       get refText() {
         return String(this.link.ref ?? '')
+      },
+      // Anchor yang diketik / dipilih ada di daftar halaman ini? (hanya setelah daftar dimuat; kosong = tidak ada yang diperiksa)
+      get anchorMissing() {
+        const v = String(this.link.ref ?? '').trim().replace(/^#/, '')
+        return this.kind === 'anchor' && this.anchorsLoaded && v !== '' && !this.anchors.some((a) => a.anchor === v)
       },
       get urlWarning() {
         const v = String(this.link.ref ?? '').trim()
@@ -1353,6 +1443,43 @@ export function registerEditor(Alpine) {
       },
       pickFile() {
         if (this.p) this.$dispatch('openFileManager', { targetEvent: 'mediaSelected', targetComponentId: this.p })
+      },
+      // Rilis 127: muat daftar anchor dari server (aksi anchorChoices; editor tanpa aksi itu tetap bisa mengetik anchor)
+      async loadAnchors() {
+        if (this.anchorsBusy) return
+        this.anchorsBusy = true
+        try {
+          const r = await this.$wire.anchorChoices()
+          this.anchors = Array.isArray(r) ? r : []
+          this.anchorsLoaded = true
+        } catch (e) {
+          this.anchors = []
+          this.anchorsLoaded = false
+        } finally {
+          this.anchorsBusy = false
+        }
+      },
+      async toggleAnchors() {
+        this.anchorOpen = !this.anchorOpen
+        if (this.anchorOpen) await this.loadAnchors()
+      },
+      // Judul tanpa anchor: minta server membuatnya (otomatis dari judul), lalu pakai
+      async pickAnchor(a) {
+        let v = a && typeof a.anchor === 'string' ? a.anchor : ''
+        if (!v && a && a.id) {
+          this.anchorsBusy = true
+          try {
+            v = (await this.$wire.ensureBlockAnchor(a.id)) || ''
+          } catch (e) {
+            v = ''
+          } finally {
+            this.anchorsBusy = false
+          }
+        }
+        if (!v) return
+        this.typeAt('ref', v)
+        this.anchorOpen = false
+        this.loadAnchors()
       },
     }),
   )
@@ -2028,11 +2155,12 @@ export function registerEditor(Alpine) {
       }
       let raw = ''
       if (d && typeof d === 'object') {
-        raw = pick(d.text) || pick(d.label) || pick(d.title) || pick(d.question) || pick(d)
+        raw = pick(d.text) || pick(d.label) || pick(d.title) || pick(d.question) || pick(d.more) || pick(d)   // rilis 129: Lipat / Selengkapnya = teks tombol buka
       } else {
         raw = pick(d)
       }
       const text = String(raw).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
+      if (!text && el && el.elementType === 'collapse') return 'Teks tombol bawaan'   // rilis 129
       return text ? text.slice(0, 60) : '(kosong)'
     },
     cardSummary(card) {

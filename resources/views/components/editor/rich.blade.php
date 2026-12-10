@@ -32,7 +32,7 @@
       "font" => "Plus Jakarta Sans",
       "size" => "default",
       "color" => "#4b5d53",
-      "label" => "Normal",
+      "label" => "Bawaan",
       "classes" => "font-sans text-sm leading-relaxed",
       "align" => false,
     ]

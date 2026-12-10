@@ -265,6 +265,19 @@ final class CoreBlocks
                         }
                         unset($at);
                     }
+                    // Rilis 129: Lipat / Selengkapnya: teks tombol per bahasa = teks polos satu baris (maks. CardCollapse::LABEL_MAX); kunci lain tidak disentuh
+                    if ($type === CardCollapse::TYPE) {
+                        foreach (['more', 'less'] as $k) {
+                            $v = $el['data']['content'][$k] ?? null;
+                            if (is_array($v)) {
+                                foreach ($v as $loc => $txt) {
+                                    $d['cards'][$i]['layout']['children'][$c]['children'][$e]['data']['content'][$k][$loc] = CardCollapse::clip($txt);
+                                }
+                            } elseif (is_string($v)) {
+                                $d['cards'][$i]['layout']['children'][$c]['children'][$e]['data']['content'][$k] = CardCollapse::clip($v);
+                            }
+                        }
+                    }
                     if ($type === 'button' && array_key_exists('url', $el['data']['content'])) {
                         $d['cards'][$i]['layout']['children'][$c]['children'][$e]['data']['content']['url'] = self::link($el['data']['content']['url'], $internal) ?: '#';
                     }

@@ -39,6 +39,18 @@ final class ButtonStyle
         'full' => 'rounded-full',
     ];
 
+    /**
+     * Efek kaca (rilis 127, `glass` = light | dark; kekaburan `glass_blur` = halus | sedang | kuat, kelasnya dari ElementStyle::GLASS_BLUR):
+     * latar tembus pandang + blur, sama dengan efek kaca kartu. MENGGANTIKAN Gaya dan Warna (isi / garis / teks); bentuk, ukuran, ikon dan
+     * aksi tetap. Teks putih, atau warna teks pilihan bila Warna = Palet. Tampak bila ada warna atau gambar di belakang tombol.
+     * Kelas ditulis utuh agar terbaca pemindai Tailwind:
+     * border-white/30 bg-white/15 border-white/10 bg-black/20 backdrop-saturate-150 hover:bg-white/25 hover:bg-black/30 text-white
+     */
+    public const GLASS = [
+        'light' => 'border-white/30 bg-white/15 backdrop-saturate-150 hover:bg-white/25',
+        'dark' => 'border-white/10 bg-black/20 backdrop-saturate-150 hover:bg-black/30',
+    ];
+
     /** Ukuran XS memakai garis tepi 1px (bukan 2px) supaya pil kecil tetap ringkas. */
     private const BASE_XS = 'inline-flex items-center justify-center gap-1.5 border font-bold transition-colors';
 
@@ -80,6 +92,22 @@ final class ButtonStyle
         'right' => ['justify-end', 'items-stretch sm:flex-row sm:items-center sm:justify-end'],
     ];
 
+    /**
+     * Kelas efek kaca satu tombol ('' bila mati / tak sah). $custom = warna palet tombol bila Warna = Palet (hanya teks yang dipakai).
+     *
+     * @param array{bg?:mixed,fg?:mixed,line?:mixed}|null $custom
+     */
+    public static function glass(mixed $glass, mixed $blur = null, ?array $custom = null): string
+    {
+        if (! is_string($glass) || ! isset(self::GLASS[$glass])) {
+            return '';
+        }
+        $fg = $custom !== null ? self::paletteColor($custom['fg'] ?? null, 'text', self::CUSTOM_FG_FIXED) : '';
+        $blurKey = is_string($blur) && isset(ElementStyle::GLASS_BLUR[$blur]) ? $blur : ElementStyle::GLASS_BLUR_DEFAULT;
+
+        return self::GLASS[$glass] . ' ' . ($fg !== '' ? $fg : 'text-white') . ' ' . ElementStyle::GLASS_BLUR[$blurKey];
+    }
+
     public static function radius(mixed $value): string
     {
         return self::RADII[is_string($value) && isset(self::RADII[$value]) ? $value : self::RADIUS_DEFAULT];
@@ -89,13 +117,16 @@ final class ButtonStyle
      * @param array{bg?:mixed,fg?:mixed,line?:mixed}|null $custom  hanya dipakai bila $color = 'custom'
      * @param bool $interactive false = pil biasa (tanpa aksi): tanpa efek hover
      */
-    public static function button(mixed $variant, mixed $color, mixed $size, bool $stacked = false, mixed $radius = null, ?array $custom = null, bool $interactive = true): string
+    public static function button(mixed $variant, mixed $color, mixed $size, bool $stacked = false, mixed $radius = null, ?array $custom = null, bool $interactive = true, mixed $glass = null, mixed $blur = null): string
     {
         $variant = in_array($variant, self::VARIANTS, true) ? $variant : 'solid';
         $size = in_array($size, self::SIZES, true) ? $size : 'md';
         $look = $color === self::COLOR_CUSTOM
             ? self::customLook($variant, $custom ?? [])
             : self::LOOK[$variant][in_array($color, self::COLORS, true) ? $color : 'foresty'];
+        if (($g = self::glass($glass, $blur, $color === self::COLOR_CUSTOM ? $custom : null)) !== '') {
+            $look = $g;
+        }
         if (! $interactive) {
             $look = trim(preg_replace('/\s*\bhover:\S+/', '', $look) ?? $look);
         }

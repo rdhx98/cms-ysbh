@@ -77,5 +77,39 @@
       class="{{ $input }}"
     />
     <p x-show="kind === 'url' && urlWarning" x-cloak class="text-[10px] font-semibold text-amber-600" x-text="urlWarning"></p>
+
+    {{-- Rilis 127: Anchor = pilih dari daftar bagian halaman ini (atau ketik sendiri di atas) --}}
+    <div x-show="kind === 'anchor'" x-cloak data-anchor-picker class="relative flex flex-col gap-1">
+      <button
+        type="button"
+        x-on:click="toggleAnchors()"
+        x-bind:aria-expanded="anchorOpen"
+        class="hover:border-foresty hover:bg-sage-soft hover:text-foresty flex w-full items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-600 shadow-sm transition-colors"
+      >
+        <span>Pilih dari bagian halaman ini</span>
+        <svg class="h-3 w-3 shrink-0 transition-transform" x-bind:class="anchorOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <div x-show="anchorOpen" x-cloak class="max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+        <p x-show="anchorsBusy && ! anchors.length" class="px-3 py-2 text-xs text-gray-400">Memuat…</p>
+        <p x-show="anchorsLoaded && ! anchors.length" x-cloak class="px-3 py-2 text-xs leading-relaxed text-gray-500">Belum ada Judul atau Pemisah Seksi berjudul di halaman ini. Beri judul pada sebuah Judul, lalu pilih di sini.</p>
+        <template x-for="a in anchors" x-bind:key="a.id">
+          <button
+            type="button"
+            x-on:click="pickAnchor(a)"
+            data-anchor-option
+            class="hover:bg-sage-soft flex w-full flex-col gap-0.5 px-3 py-1.5 text-left text-xs text-gray-600"
+            x-bind:class="a.anchor && a.anchor === refText ? 'bg-sage-soft text-foresty' : ''"
+          >
+            <span class="truncate font-semibold" x-text="a.title || a.anchor"></span>
+            <span class="flex items-center gap-1.5 text-[10px] text-gray-400">
+              <span x-show="a.anchor" class="truncate font-mono" x-text="'#' + a.anchor"></span>
+              <span x-show="! a.anchor" class="rounded-full bg-amber-50 px-1.5 font-semibold text-amber-700">anchor dibuat otomatis saat dipilih</span>
+              <span x-show="a.type === 'section-divider'" class="shrink-0">· pemisah seksi</span>
+            </span>
+          </button>
+        </template>
+      </div>
+      <p x-show="anchorMissing" x-cloak data-anchor-missing class="text-[10px] leading-relaxed font-semibold text-amber-600">Anchor ini tidak ada di halaman ini; mengkliknya tidak akan menggulir ke mana pun. Pilih dari daftar, atau cek ejaannya.</p>
+    </div>
   </div>
 </div>

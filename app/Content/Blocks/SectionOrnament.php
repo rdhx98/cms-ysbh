@@ -43,6 +43,8 @@ final class SectionOrnament
     /** Kunci satu lapis (tanpa awalan orn_). */
     /** Kunci BENTUK LAMA (sakelar + lapis dasar) yang di rilis 122 dilebur ke daftar orn_more oleh migrate(). */
     public const LEGACY_KEYS = ['orn_on', 'orn_svg', 'orn_x', 'orn_y', 'orn_edge', 'orn_anchor', 'orn_size', 'orn_motion', 'orn_color', 'orn_c1', 'orn_c2', 'orn_opacity'];
+    /** Nama lapis (rilis 127): teks bebas opsional untuk judul baris daftar di panel; tidak ikut render dan bukan kunci bentuk lama (tak ada orn_name). */
+    public const NAME_MAX = 60;
     public const LAYER_KEYS = ['svg', 'x', 'y', 'edge', 'anchor', 'size', 'motion', 'color', 'c1', 'c2', 'opacity', 'pivot', 'px', 'py'];
 
     /** Bawaan LAPIS BARU. Rilis 123: edge = "Utuh di dalam" (dulu "Terpotong di tepi"); kunci pivot/px/py baru. */
@@ -293,8 +295,24 @@ final class SectionOrnament
         $out['pivot'] = self::pick($item['pivot'] ?? null, self::PIVOT, $d['pivot']);
         $out['px'] = self::pct($item['px'] ?? null, $d['px']);
         $out['py'] = self::pct($item['py'] ?? null, $d['py']);
+        // Rilis 127: nama lapis, ditulis hanya bila ada di masukan (data lama tidak berubah). Teks polos, satu baris, dipangkas.
+        if (array_key_exists('name', $item)) {
+            $out['name'] = self::layerName($item['name']);
+        }
 
         return $out;
+    }
+
+    /** Nama lapis: teks polos (tanpa tag, tanpa kontrol/baris baru), spasi dirapikan, maksimal NAME_MAX huruf. */
+    public static function layerName(mixed $v): string
+    {
+        if (! is_scalar($v)) {
+            return '';
+        }
+        $t = strip_tags((string) $v);
+        $t = trim(preg_replace('/[\p{C}\s]+/u', ' ', $t) ?? '');
+
+        return mb_strlen($t) > self::NAME_MAX ? rtrim(mb_substr($t, 0, self::NAME_MAX)) : $t;
     }
 
     /** Isi berkas SVG mentah dari media_id: null bila media tidak ada / bukan SVG / tidak terbaca. Hasil diingat selama satu permintaan. */

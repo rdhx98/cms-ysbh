@@ -25,7 +25,10 @@
       $borderWidth = $container["border_width"] ?? "border";
       $borderStyle = $container["border_style"] ?? "border-solid";
       $borderColor = $container["border_color"] ?? "border-gray-200";
-      $radius = $container["radius"] ?? "rounded-[18px]";
+      // Rilis 127: sudut kartu lewat daftar (pilihan panel = pilihan sudut tombol); nilai lama yang wajar tetap dihormati, selain itu bawaan lama rounded-[18px]
+      $radius = \App\Content\Blocks\ElementStyle::cardRadius(
+        $container["radius"] ?? null,
+      );
       // Rilis 70: "Ruang Dalam" (semua sisi) + penimpaan samping / atas-bawah (pad_x, pad_y) dari daftar putih BoxPadding
       $padding = trim(
         ($container["padding"] ?? "p-4") .
@@ -92,6 +95,16 @@
             <div
               class="flex min-w-0 flex-col {{ $colAlign }} [&>*:last-child]:mb-0!"
             >
+              @php
+                // Rilis 129: elemen "Lipat / Selengkapnya" (collapse): elemen di BAWAH penanda pertama kolom terlipat di situs, satu tombol di bawahnya.
+                // Kanvas / pratinjau editor: semuanya terbuka, penanda tampil sebagai pita. Tanpa elemen di bawah penanda = tidak ada yang dilipat.
+                $foldSeen = false;
+                $foldOpen = false;
+                $foldMarker = null;
+                $foldInEditor = ($canvasMode ?? false) || $isPreview;
+                $foldHasTail =
+                  count(\App\Content\Blocks\CardCollapse::split($col["children"] ?? [])[2]) > 0;
+              @endphp
               @foreach ($col["children"] ?? [] as $el)
                 @php
                   $type = $el["elementType"] ?? "text";
@@ -99,8 +112,47 @@
                   $content = $el["data"]["content"] ?? [];
                 @endphp
 
-                {{-- 1. RENDER TEKS --}}
-                @if ($type === "text")
+                {{-- 0. LIPAT / SELENGKAPNYA (penanda; elemen di bawahnya ikut terlipat) --}}
+                @if ($type === "collapse")
+                  @if (!$foldSeen)
+                    @php
+                      $foldSeen = true;
+                      $foldMarker = $el;
+                      $foldLabels = \App\Content\Blocks\CardCollapse::labels(
+                        $el["data"]["content"] ?? [],
+                        $lang,
+                      );
+                    @endphp
+                    @if ($foldInEditor)
+                      <div
+                        class="my-2 flex w-full items-center gap-2 rounded-md border border-dashed border-amber-400 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800"
+                      >
+                        <x-dynamic-component
+                          component="lucide-chevrons-down-up"
+                          class="h-3.5 w-3.5 shrink-0"
+                          stroke-width="2.25"
+                        />
+                        Lipat: elemen di bawah garis ini terlipat di situs
+                        (tombol &ldquo;{{ $foldLabels["more"] }}&rdquo;)
+                      </div>
+                    @elseif ($foldHasTail)
+                      @php $foldOpen = true; @endphp
+                      <div
+                        x-data="{ open: {{ \App\Content\Blocks\CardCollapse::isOpen($el["data"]["style"] ?? []) ? "true" : "false" }} }"
+                        class="flex w-full min-w-0 flex-col {{ $colAlign }}"
+                      >
+                        <div
+                          id="fold-{{ preg_replace("/[^A-Za-z0-9_-]/", "", (string) ($el["id"] ?? "")) }}"
+                          x-show="open"
+                          x-collapse
+                          x-cloak
+                          class="flex w-full min-w-0 flex-col {{ $colAlign }} [&>*:last-child]:mb-0!"
+                        >
+                    @endif
+                  @endif
+
+                  {{-- 1. RENDER TEKS --}}
+                @elseif ($type === "text")
                   @php
                     $text = $content[$lang] ?? ($content["id"] ?? "");
                     $isPill = $style["is_pill"] ?? false;
@@ -209,6 +261,8 @@
                     $avatarMargin = \App\Content\Blocks\ElementStyle::margin(
                       $style["margin"] ?? null,
                     );
+                    // Rilis 130: kelas foto (rasio, isi bingkai, posisi fokus, latar bingkai, bentuk) disusun satu tempat; tanpa kunci baru = tampilan lama
+                    $avatarPhoto = \App\Content\Blocks\ElementStyle::avatar($style)["img"];
                   @endphp
 
                   <div class="{{ $avatarMargin }} shrink-0">
@@ -217,7 +271,7 @@
                       <img
                         src="{{ $imgUrl }}"
                         alt="{{ $imgAlt }}"
-                        class="object-cover aspect-square shadow-sm {{ $avatarSize }} {{ $avatarRadius }} {{ $avatarBorder }} {{ $avatarBorderColor }}"
+                        class="{{ $avatarPhoto }}"
                       />
                     @elseif ($type === "initials" || (!empty($initials) && !$imgUrl))
                       {{-- B. Tampilan Inisial Nama --}}
@@ -348,6 +402,13 @@
                     />
                   </div>
 
+                  {{-- 4c. RENDER GARIS PEMISAH (rilis 124): garis di antara elemen lain; semua kelas dari daftar putih ElementStyle::divider() --}}
+                @elseif ($type === "divider")
+                  <div
+                    role="separator"
+                    class="{{ \App\Content\Blocks\ElementStyle::divider($style) }}"
+                  ></div>
+
                   {{-- 5. RENDER AKORDION / FAQ --}}
                 @elseif ($type === "accordion")
                   @php
@@ -421,6 +482,54 @@
                 @endif
 
               @endforeach
+              @if ($foldOpen)
+              {{-- tutup kelompok terlipat, lalu tombol di bawahnya (Rilis 129) --}}
+              @php
+                $foldStyle = $foldMarker["data"]["style"] ?? [];
+                $foldMargin = \App\Content\Blocks\ElementStyle::margin(
+                  $foldStyle["margin"] ?? null,
+                );
+                $foldId = preg_replace(
+                  "/[^A-Za-z0-9_-]/",
+                  "",
+                  (string) ($foldMarker["id"] ?? ""),
+                );
+              @endphp
+            </div>
+            <div
+              class="flex w-full {{ \App\Content\Blocks\CardCollapse::alignClass($foldStyle) }} {{ $foldMargin }}"
+            >
+              <button
+                type="button"
+                x-on:click.prevent="open = !open"
+                x-bind:aria-expanded="open.toString()"
+                aria-controls="fold-{{ $foldId }}"
+                class="inline-flex cursor-pointer items-center outline-none {{ \App\Content\Blocks\CardCollapse::lookClass($foldStyle) }}"
+              >
+                <span x-show="!open">{{
+                  $foldLabels[
+                    "more"
+                  ]
+                }}</span>
+                <span x-show="open" x-cloak>{{
+                  $foldLabels[
+                    "less"
+                  ]
+                }}</span>
+                <span
+                  class="inline-flex transition-transform duration-300"
+                  x-bind:class="open ? 'rotate-180' : ''"
+                >
+                  <x-dynamic-component
+                    component="lucide-chevron-down"
+                    class="h-4 w-4"
+                    stroke-width="2.5"
+                  />
+                </span>
+              </button>
+            </div>
+            </div>
+            @endif
             </div>
           @endforeach
         </div>

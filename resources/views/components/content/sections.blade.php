@@ -73,6 +73,8 @@
             $lineHeight = \App\Content\Blocks\LineHeight::wrapperClass($block);
             // Padding blok (rilis 70): data.pad_x / data.pad_y dari daftar putih BoxPadding; kosong = tidak ada pembungkus tambahan
             $boxPad = \App\Content\Blocks\BoxPadding::classes(is_array($block['data'] ?? null) ? $block['data'] : []);
+            // Lebar Teks Judul/Paragraf (rilis 129): kotak di DALAM pembungkus (max-w-7xl ada di pembungkus luar, kelas max-w lain di sana akan bentrok); '' = tidak ada kotak
+            $measureBox = \App\Content\Blocks\TextMeasure::wrapperClass($block);
           @endphp
 
           <div
@@ -90,6 +92,9 @@
             @endif
             @if ($boxPad !== '')
               <div class="{{ $boxPad }}">
+            @endif
+            @if ($measureBox !== '')
+              <div class="{{ $measureBox }}">
             @endif
             @if ($hasView && $canvas)
               {{-- Kanvas: tangkap keluaran; blok yang TIDAK mencetak apa pun (mis. FAQ tanpa pertanyaan) diberi penanda supaya tetap bisa dipilih --}}
@@ -125,6 +130,9 @@
             @elseif ($canvas)
               <div class="my-2 rounded-lg border border-dashed border-gray-300 bg-white/60 p-4 text-center text-xs text-gray-500">
                 Blok <b>{{ $type ?: '(tanpa tipe)' }}</b> belum punya tampilan publik.
+              </div>
+            @endif
+            @if ($measureBox !== '')
               </div>
             @endif
             @if ($boxPad !== '')

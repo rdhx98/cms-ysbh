@@ -56,6 +56,17 @@ final class CardPanel
         return array_map(fn ($o) => ['label' => $o['name'] ?? ($o['label'] ?? $o['value'])] + $o, array_values($list));
     }
 
+    /** Pilihan berbentuk kotak mini (kunci = nilai tersimpan, [judul, kelas bentuk]): sama dengan BlockRegistry::shapes() untuk tombol. */
+    public static function shapes(array $map): array
+    {
+        $out = [];
+        foreach ($map as $value => [$title, $shape]) {
+            $out[] = ['value' => $value, 'title' => $title, 'shape' => $shape];
+        }
+
+        return $out;
+    }
+
     /** Kontrol tampilan SATU kartu. Key relatif terhadap data.cards.{i}.container. */
     public static function containerFields(): array
     {
@@ -71,7 +82,8 @@ final class CardPanel
             // Rilis 70: menimpa satu sumbu dari "Ruang Dalam"; "Ikuti" = tidak menimpa
             Field::segmented('pad_x', 'Ruang Samping', \App\Content\Blocks\BoxPadding::options('Ikuti'), ''),
             Field::segmented('pad_y', 'Ruang Atas-Bawah', \App\Content\Blocks\BoxPadding::options('Ikuti'), ''),
-            Field::segmented('radius', 'Sudut', self::labelled($d('border_radiuses')), 'rounded-[14px]'),
+            // Rilis 127: sama dengan pilihan Sudut elemen Tombol (kotak bentuk mini, bukan teks); nilai tersimpan tetap kelas utuh
+            Field::segmented('radius', 'Sudut', self::shapes(\App\Content\Blocks\ElementStyle::CARD_RADII), \App\Content\Blocks\ElementStyle::CARD_RADIUS_DEFAULT, null, ['compact' => true]),
             Field::segmented('border_width', 'Garis Tepi', self::labelled($d('border_widths')), 'border-0'),
             Field::segmented('border_style', 'Jenis Garis', self::labelled($d('border_styles')), 'border-solid'),
             Field::swatches('border_color', 'Warna Garis', PaletteOptions::colors('card_border_colors'), 'border-forest', 'preview'),

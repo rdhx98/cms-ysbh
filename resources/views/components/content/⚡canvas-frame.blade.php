@@ -56,6 +56,11 @@ new #[Layout('layouts.landing.index')] class extends Component {
 <div class="box-border flex h-full w-full flex-col overflow-x-hidden" data-canvas-frame>
   {{-- rilis 58: palet situs (CSS variabel). Hanya dicetak di pratinjau, bukan di shell admin, jadi sidebar/bilah atas tetap berwarna tetap. --}}
   <style data-palette>{!! \App\Content\PublicLookup::paletteCss() !!}</style>
+  {{-- rilis 128: kanvas TIDAK beranimasi (lihat sections.blade.php, mode canvas). Renderer milik proyek (Judul, Paragraf, Eyebrow, Gambar, Kolom) membawa
+       `reveal animate-scroll-reveal` = opacity-0 sampai skrip landing (IntersectionObserver di livewire:navigated) menampakkannya. Blok yang dibuat/ditambah
+       SETELAH bingkai dimuat (morph Livewire) tidak pernah diamati, dan blok terakhir halaman bisa tertahan di zona -12% bawah; hasilnya isi seksi kosong di kanvas.
+       Aturan ini menampakkan semuanya tanpa bergantung pada skrip. Tidak menyentuh situs publik (hanya di dalam [data-canvas-frame]). --}}
+  <style data-canvas-no-reveal>[data-canvas-frame] .reveal,[data-canvas-frame] .animate-scroll-reveal{opacity:1!important;transform:none!important;translate:none!important;transition:none!important}</style>
 
   @if ($this->payload)
     <x-content.sections

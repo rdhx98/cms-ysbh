@@ -83,7 +83,7 @@
   <div class="{{ ButtonStyle::row($clean['align'], $stack, $allXs) }}">
     @foreach ($buttons as $b)
       @php
-        $look = ButtonStyle::button($b['variant'], $b['color'], $b['size'], $stack, $b['radius'] ?? null, ['bg' => $b['bg'] ?? null, 'fg' => $b['fg'] ?? null, 'line' => $b['line'] ?? null], ! $b['isNone']) . ($b['incomplete'] ? ' opacity-60 outline-1 outline-dashed outline-offset-2 outline-gray-400' : '');
+        $look = ButtonStyle::button($b['variant'], $b['color'], $b['size'], $stack, $b['radius'] ?? null, ['bg' => $b['bg'] ?? null, 'fg' => $b['fg'] ?? null, 'line' => $b['line'] ?? null], ! $b['isNone'], $b['glass'] ?? null, $b['glass_blur'] ?? null) . ($b['incomplete'] ? ' opacity-60 outline-1 outline-dashed outline-offset-2 outline-gray-400' : '');
         $hint = $b['isNone']
             ? 'Belum lengkap: teks kosong. Tidak tampil di situs.'
             : ($b['isCopy']

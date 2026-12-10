@@ -1,8 +1,12 @@
 {{--
-  Toolbar Tiptap — satu kesatuan, dua baris, tanpa tab (rilis 33). File milik PROYEK: taruh di resources/views/components/editor/toolbars.blade.php.
+  Toolbar Tiptap — satu kesatuan, tiga baris, tanpa tab dan TANPA menu ⋯ (rilis 129). File milik PROYEK: taruh di resources/views/components/editor/toolbars.blade.php.
 
-    Baris 1  B I U │ rata kiri/tengah/kanan │ daftar bullet/angka │ tautan
-    Baris 2  jenis huruf │ ukuran │ warna │ ⋯ (lainnya: ketebalan, coret, rata kiri-kanan, jorok, daftar tugas, kutipan, kode)
+    Baris 1  B I U S │ rata kiri/tengah/kanan/kiri-kanan │ tautan
+    Baris 2  daftar bullet/angka/tugas │ jorok │ kutipan │ blok kode            (hanya Paragraf; Judul = satu baris, baris ini disembunyikan)
+    Baris 3  jenis huruf │ ukuran │ ketebalan (default "Tebal") │ warna
+
+  Rilis 129: semua isi menu ⋯ lama (ketebalan, coret, rata kiri-kanan, jorok, daftar tugas, kutipan, blok kode) kini tampil langsung; menu ⋯ dihapus.
+  Opsi ukuran "Normal" yang kedua diganti "Sedang" (nilainya tetap clamp(1rem, 1.5vw, 1.125rem)); opsi bawaan blok Paragraf berlabel "Bawaan" (lihat rich.blade.php).
 
   Dipakai dua pemilik state, keduanya memberi metode yang sama:
     - richField (panel Properti, resources/js/rich-field.js): ada `single` (Judul = satu baris), `alignable`, `setBlockAlign`, `blockAlignIs`
@@ -29,6 +33,7 @@
     ["toggleBold", "bold", "Tebal (Ctrl+B)", "bold"],
     ["toggleItalic", "italic", "Miring (Ctrl+I)", "italic"],
     ["toggleUnderline", "underline", "Garis bawah (Ctrl+U)", "underline"],
+    ["toggleStrike", "strike", "Coret", "strikethrough"],
   ];
   // [nilai, judul, ikon]
   $aligns = [
@@ -36,13 +41,13 @@
     ["center", "Rata tengah", "align-center"],
     ["right", "Rata kanan", "align-right"],
   ];
+  // baris 2 (tidak untuk Judul), dipisah pembatas per kelompok
   $lists = [
     ["toggleBulletList", "bulletList", "Daftar bullet", "list"],
     ["toggleOrderedList", "orderedList", "Daftar angka", "list-ordered"],
-  ];
-  // hanya di menu ⋯ (tidak untuk Judul)
-  $more = [
     ["toggleTaskList", "taskList", "Daftar tugas", "list-todo"],
+  ];
+  $blocks = [
     ["toggleBlockquote", "blockquote", "Kutipan", "quote"],
     ["toggleCodeBlock", "codeBlock", "Blok kode", "code-xml"],
   ];
@@ -72,7 +77,7 @@
   ];
   $sizes = [
     "clamp(0.875rem, 1vw, 1rem)" => "Kecil",
-    "clamp(1rem, 1.5vw, 1.125rem)" => "Normal",
+    "clamp(1rem, 1.5vw, 1.125rem)" => "Sedang",
     "clamp(1.125rem, 2vw, 1.375rem)" => "Besar (lead)",
     "clamp(1.5rem, 2.5vw, 2rem)" => "Sub-judul H3",
     "clamp(1.8rem, 3vw, 2.5rem)" => "Judul H2",
@@ -87,7 +92,7 @@
   class="relative flex w-full flex-col gap-0.5 rounded-t-[7px] border-b border-gray-200 bg-white p-1"
   data-toolbar
 >
-  {{-- ============ BARIS 1: gaya, rata teks, daftar, tautan ============ --}}
+  {{-- ============ BARIS 1: gaya, rata teks, tautan ============ --}}
   <div class="flex flex-wrap items-center gap-px" data-toolbar-row="1">
     @foreach ($marks as [$cmd, $name, $title, $icon])
       <button
@@ -132,31 +137,24 @@
           />
         </button>
       @endforeach
-      <span class="mx-0.5 h-4 w-px shrink-0 bg-gray-200"></span>
-    </div>
-
-    <div
-      x-show="!$data.single"
-      class="flex items-center gap-px"
-      data-toolbar-lists
-    >
-      @foreach ($lists as [$cmd, $name, $title, $icon])
-        <button
-          type="button"
-          title="{{ $title }}"
-          aria-label="{{ $title }}"
-          x-on:mousedown.prevent
-          x-on:click="runCommand('{{ $cmd }}')"
-          x-bind:class="checkButtonActive('{{ $name }}', {}, 'default') ? '{{ $on }}' : '{{ $off }}'"
-          class="{{ $btn }}"
-        >
-          <x-dynamic-component
-            :component="'lucide-' . $icon"
-            class="h-4 w-4"
-            stroke-width="2.25"
-          />
-        </button>
-      @endforeach
+      {{-- Rata kiri-kanan: hanya Paragraf --}}
+      <button
+        type="button"
+        title="Rata kiri-kanan"
+        aria-label="Rata kiri-kanan"
+        x-show="!$data.single"
+        x-on:mousedown.prevent
+        x-on:click="runCommand('setTextAlign', { textAlign: 'justify' })"
+        x-bind:class="checkButtonActive('justify', { textAlign: 'justify' }, 'textAlign') ? '{{ $on }}' : '{{ $off }}'"
+        class="{{ $btn }}"
+        data-toolbar-justify
+      >
+        <x-dynamic-component
+          :component="'lucide-align-justify'"
+          class="h-4 w-4"
+          stroke-width="2.25"
+        />
+      </button>
       <span class="mx-0.5 h-4 w-px shrink-0 bg-gray-200"></span>
     </div>
 
@@ -178,8 +176,72 @@
     </button>
   </div>
 
-  {{-- ============ BARIS 2: jenis huruf, ukuran, warna, lainnya ============ --}}
-  <div class="flex items-center gap-0.5" data-toolbar-row="2">
+  {{-- ============ BARIS 2 (Paragraf): daftar, jorok, kutipan, kode ============ --}}
+  <div
+    x-show="!$data.single"
+    class="flex flex-wrap items-center gap-px"
+    data-toolbar-row="2"
+    data-toolbar-lists
+  >
+    @foreach ($lists as [$cmd, $name, $title, $icon])
+      <button
+        type="button"
+        title="{{ $title }}"
+        aria-label="{{ $title }}"
+        x-on:mousedown.prevent
+        x-on:click="runCommand('{{ $cmd }}')"
+        x-bind:class="checkButtonActive('{{ $name }}', {}, 'default') ? '{{ $on }}' : '{{ $off }}'"
+        class="{{ $btn }}"
+      >
+        <x-dynamic-component
+          :component="'lucide-' . $icon"
+          class="h-4 w-4"
+          stroke-width="2.25"
+        />
+      </button>
+    @endforeach
+
+    <span class="mx-0.5 h-4 w-px shrink-0 bg-gray-200"></span>
+
+    <button
+      type="button"
+      title="Jorok"
+      aria-label="Jorok"
+      x-on:mousedown.prevent
+      x-on:click="runCommand('toggleIndent')"
+      class="{{ $btn }}"
+      data-toolbar-indent
+    >
+      <x-dynamic-component
+        :component="'lucide-list-indent-increase'"
+        class="h-4 w-4"
+        stroke-width="2.25"
+      />
+    </button>
+
+    <span class="mx-0.5 h-4 w-px shrink-0 bg-gray-200"></span>
+
+    @foreach ($blocks as [$cmd, $name, $title, $icon])
+      <button
+        type="button"
+        title="{{ $title }}"
+        aria-label="{{ $title }}"
+        x-on:mousedown.prevent
+        x-on:click="runCommand('{{ $cmd }}')"
+        x-bind:class="checkButtonActive('{{ $name }}', {}, 'default') ? '{{ $on }}' : '{{ $off }}'"
+        class="{{ $btn }}"
+      >
+        <x-dynamic-component
+          :component="'lucide-' . $icon"
+          class="h-4 w-4"
+          stroke-width="2.25"
+        />
+      </button>
+    @endforeach
+  </div>
+
+  {{-- ============ BARIS 3: jenis huruf, ukuran, ketebalan, warna ============ --}}
+  <div class="flex items-center gap-0.5" data-toolbar-row="3">
     <select
       title="Jenis huruf"
       aria-label="Jenis huruf"
@@ -220,12 +282,31 @@
           ? 'text-gray-500'
           : 'text-gray-900 font-semibold'
       "
-      class="{{ $select }} w-[96px] shrink-0"
+      class="{{ $select }} w-[84px] shrink-0"
       data-toolbar-size
     >
       <option value="default" x-text="labelUkuran"></option>
       @foreach ($sizes as $val => $text)
         <option value="{{ $val }}">{{ $text }}</option>
+      @endforeach
+    </select>
+
+    <select
+      title="Ketebalan huruf"
+      aria-label="Ketebalan huruf"
+      x-on:change="setFontWeight($event.target.value)"
+      x-bind:value="getCurrentFontWeight()"
+      x-bind:class="
+        getCurrentFontWeight() === 'default'
+          ? 'text-gray-500'
+          : 'text-gray-900 font-semibold'
+      "
+      class="{{ $select }} w-[84px] shrink-0"
+      data-toolbar-weight
+    >
+      <option value="default">Tebal</option>
+      @foreach ($weights as $val => $text)
+        <option value="{{ $val }}" title="{{ $val }}">{{ $text }}</option>
       @endforeach
     </select>
 
@@ -250,26 +331,6 @@
         class="absolute inset-x-1.5 bottom-[3px] h-[3px] rounded-full border border-black/10"
         x-bind:style="{ backgroundColor: getCurrentColor() }"
       ></span>
-    </button>
-
-    {{-- Lainnya --}}
-    <button
-      type="button"
-      title="Lainnya"
-      aria-label="Lainnya"
-      x-on:mousedown.prevent
-      x-on:click="tbOpen = tbOpen === 'more' ? null : 'more'"
-      x-bind:aria-expanded="tbOpen === 'more'"
-      x-bind:class="tbOpen === 'more' ? '{{ $on }}' : '{{ $off }}'"
-      class="{{ $btn }}"
-      data-toolbar-more
-    >
-      {{-- titik tiga digambar sendiri (nama ikon ellipsis/more-horizontal berbeda antarversi paket ikon) --}}
-      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <circle cx="5" cy="12" r="1.8" />
-        <circle cx="12" cy="12" r="1.8" />
-        <circle cx="19" cy="12" r="1.8" />
-      </svg>
     </button>
   </div>
 
@@ -320,93 +381,5 @@
       />
       Kembalikan ke warna bawaan
     </button>
-  </div>
-
-  {{-- ============ Panel lainnya ============ --}}
-  <div
-    x-show="tbOpen === 'more'"
-    x-cloak
-    class="absolute inset-x-1 top-full z-30 mt-0.5 flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-2 shadow-lg"
-    data-toolbar-panel="more"
-  >
-    <div>
-      <span class="{{ $label }}">Ketebalan huruf</span>
-      <select
-        title="Ketebalan huruf"
-        aria-label="Ketebalan huruf"
-        x-on:change="setFontWeight($event.target.value)"
-        x-bind:value="getCurrentFontWeight()"
-        x-bind:class="
-          getCurrentFontWeight() === 'default'
-            ? 'text-gray-500'
-            : 'text-gray-900 font-semibold'
-        "
-        class="{{ $select }} w-full"
-        data-toolbar-weight
-      >
-        <option value="default">Bawaan blok</option>
-        @foreach ($weights as $val => $text)
-          <option value="{{ $val }}">{{ $text }} ({{ $val }})</option>
-        @endforeach
-      </select>
-    </div>
-
-    <div class="flex flex-wrap gap-0.5" data-toolbar-extra>
-      <button
-        type="button"
-        x-on:mousedown.prevent
-        x-on:click="runCommand('toggleStrike')"
-        x-bind:class="checkButtonActive('strike', {}, 'default') ? '{{ $on }}' : ''"
-        class="{{ $chip }}"
-      >
-        <x-dynamic-component
-          :component="'lucide-strikethrough'"
-          class="h-3.5 w-3.5"
-          stroke-width="2.25"
-        />Coretan
-      </button>
-      <span x-show="!$data.single" class="contents">
-        <button
-          type="button"
-          x-on:mousedown.prevent
-          x-on:click="runCommand('setTextAlign', { textAlign: 'justify' })"
-          x-bind:class="checkButtonActive('justify', { textAlign: 'justify' }, 'textAlign') ? '{{ $on }}' : ''"
-          class="{{ $chip }}"
-        >
-          <x-dynamic-component
-            :component="'lucide-align-justify'"
-            class="h-3.5 w-3.5"
-            stroke-width="2.25"
-          />Rata kiri-kanan
-        </button>
-        <button
-          type="button"
-          x-on:mousedown.prevent
-          x-on:click="runCommand('toggleIndent')"
-          class="{{ $chip }}"
-        >
-          <x-dynamic-component
-            :component="'lucide-list-indent-increase'"
-            class="h-3.5 w-3.5"
-            stroke-width="2.25"
-          />Jorok
-        </button>
-        @foreach ($more as [$cmd, $name, $title, $icon])
-          <button
-            type="button"
-            x-on:mousedown.prevent
-            x-on:click="runCommand('{{ $cmd }}')"
-            x-bind:class="checkButtonActive('{{ $name }}', {}, 'default') ? '{{ $on }}' : ''"
-            class="{{ $chip }}"
-          >
-            <x-dynamic-component
-              :component="'lucide-' . $icon"
-              class="h-3.5 w-3.5"
-              stroke-width="2.25"
-            />{{ $title }}
-          </button>
-        @endforeach
-      </span>
-    </div>
   </div>
 </div>

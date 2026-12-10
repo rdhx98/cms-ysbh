@@ -93,7 +93,17 @@
 
 
       @if ($def->kind === 'block')
-        <x-editor.field :field="$anchor" :locales="$locales" />
+        @if (\App\Content\Blocks\TocEntry::hasSwitch($def->type))
+          {{-- Rilis 126: Judul dan Pemisah Seksi: sakelar daftar isi + judul per bahasa + anchor dalam satu kelompok --}}
+          <x-editor.toc-group :anchor="$anchor" :locales="$locales" :panel="$panel" />
+        @else
+          <div x-data="tocGroup(@js($panel))" class="flex flex-col gap-1.5">
+            <x-editor.field :field="$anchor" :locales="$locales" />
+            <p x-show="dup" x-cloak data-anchor-dup class="rounded bg-amber-50 px-2 py-1 text-[10px] leading-relaxed font-semibold text-amber-700">
+              Anchor ini juga dipakai blok lain. Tautan hanya akan menuju yang pertama; ganti salah satunya.
+            </p>
+          </div>
+        @endif
       @endif
     </section>
   @endforeach
