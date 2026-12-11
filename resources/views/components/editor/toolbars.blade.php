@@ -5,6 +5,7 @@
     Baris 2  daftar bullet/angka/tugas │ jorok │ kutipan │ blok kode            (hanya Paragraf; Judul = satu baris, baris ini disembunyikan)
     Baris 3  jenis huruf │ ukuran │ ketebalan (default "Tebal") │ warna
 
+  Rilis 133: panel warna menambahkan "Palet situs" (warna palet dari Pengaturan) di bawah preset, lewat PaletteOptions::textSwatches() (hex tetap).
   Rilis 129: semua isi menu ⋯ lama (ketebalan, coret, rata kiri-kanan, jorok, daftar tugas, kutipan, blok kode) kini tampil langsung; menu ⋯ dihapus.
   Opsi ukuran "Normal" yang kedua diganti "Sedang" (nilainya tetap clamp(1rem, 1.5vw, 1.125rem)); opsi bawaan blok Paragraf berlabel "Bawaan" (lihat rich.blade.php).
 
@@ -58,6 +59,16 @@
     ["#EBCC26", "Emas"],
     ["#E42326", "Koral"],
   ];
+  // Rilis 133: warna palet situs di bawah preset (hex tetap; hex yang sudah ada di preset dilewati). Tanpa kelas PaletteOptions / palet: kosong.
+  $paletteSwatches = [];
+  if (
+    class_exists(\App\Editor\PaletteOptions::class) &&
+    method_exists(\App\Editor\PaletteOptions::class, "textSwatches")
+  ) {
+    $paletteSwatches = \App\Editor\PaletteOptions::textSwatches(
+      array_column($swatches, 0),
+    );
+  }
   $weights = [
     "300" => "Light",
     "400" => "Reguler",
@@ -366,6 +377,24 @@
         />
       </label>
     </div>
+    {{-- Rilis 133: warna palet situs (Pengaturan > Palet), ditambahkan di bawah preset --}}
+    @if ($paletteSwatches)
+      <span class="{{ $label }} mt-2" data-palette-label>Palet situs</span>
+      <div class="flex flex-wrap items-center gap-1.5" data-palette-swatches>
+        @foreach ($paletteSwatches as [$hex, $name])
+          <button
+            type="button"
+            title="{{ $name }} ({{ $hex }})"
+            aria-label="{{ $name }}"
+            x-on:click="runCommand('setColor', '{{ $hex }}'); tbOpen = null"
+            x-bind:class="getCurrentColor().toLowerCase() === '{{ strtolower($hex) }}' ? 'ring-2 ring-foresty ring-offset-1' : ''"
+            class="h-5 w-5 shrink-0 cursor-pointer rounded-full border border-gray-300 transition-transform hover:scale-110"
+            style="background-color: {{ $hex }};"
+            data-palette-swatch
+          ></button>
+        @endforeach
+      </div>
+    @endif
     <button
       type="button"
       x-on:click="

@@ -30,6 +30,22 @@ final class LayoutStyle
         'justify-between' => 'Bagi rata',
     ];
 
+    /**
+     * Posisi VERTIKAL satu kolom di dalam baris kartu (rilis 131): kelas `self-*` pada kolom (grid item), menimpa "Rata Vertikal Kolom" tingkat kartu.
+     * Kosong = ikuti kartu. (`items-*` pada pembungkus kolom `flex-col` mengatur isi secara HORIZONTAL; itu tetap kunci `align` kolom.)
+     */
+    public const COLUMN_VALIGN = [
+        'self-start' => 'Atas',
+        'self-center' => 'Tengah',
+        'self-end' => 'Bawah',
+        'self-stretch' => 'Sama Tinggi',
+    ];
+
+    public static function columnSelf(mixed $value): string
+    {
+        return is_string($value) && isset(self::COLUMN_VALIGN[$value]) ? $value : '';
+    }
+
     public const IMAGE_HEIGHT_DEFAULT = 'h-auto';
 
     /** Tinggi gambar (label angka = rem; ringkas agar muat satu baris di panel). h-full = penuh (mengisi tinggi kolom); sisanya tinggi tetap dengan gambar dipotong/diletakkan sesuai "Pemotongan". */
@@ -202,6 +218,53 @@ final class LayoutStyle
         }
 
         return array_fill(0, $n, 1);
+    }
+
+    /**
+     * Tukar dua kolom yang tampil pada blok Kolom (rilis 134): isi (col_N_zone) DAN lebarnya berpindah bersama, jadi "gambar sempit di kiri,
+     * teks lebar di kanan" menjadi "teks lebar di kiri, gambar sempit di kanan". Blok anak tidak disentuh (hanya daftar id yang bertukar).
+     *  - sama rata: hanya isi yang bertukar;
+     *  - pola siap pakai: pola dicerminkan bila hasilnya juga pola siap pakai (selalu begitu untuk 2 kolom dan tukar-tetangga 3 kolom), selain itu menjadi Kustom;
+     *  - Kustom / data lama tanpa col_ratio: col_N_zone_width kedua kolom ikut bertukar;
+     *  - pola yang tak cocok dengan jumlah kolom (dibaca sama rata): hanya isi.
+     * Kolom di atas col_count (tersembunyi) tidak bisa ikut ditukar. Mengembalikan data baru, atau null bila $a/$b tidak sah.
+     *
+     * @param array<string,mixed> $data data blok
+     * @return array<string,mixed>|null
+     */
+    public static function swapColumns(array $data, int $a, int $b): ?array
+    {
+        $n = self::columnCount($data['col_count'] ?? null);
+        if ($a === $b || $a < 1 || $b < 1 || $a > $n || $b > $n) {
+            return null;
+        }
+        $shares = self::columnShares($data);
+        $new = $shares;
+        [$new[$a - 1], $new[$b - 1]] = [$shares[$b - 1], $shares[$a - 1]];
+
+        $za = is_array($data["col_{$a}_zone"] ?? null) ? array_values($data["col_{$a}_zone"]) : [];
+        $zb = is_array($data["col_{$b}_zone"] ?? null) ? array_values($data["col_{$b}_zone"]) : [];
+        $data["col_{$a}_zone"] = $zb;
+        $data["col_{$b}_zone"] = $za;
+
+        $ratio = $data['col_ratio'] ?? null;
+        $presets = self::COLUMN_PRESETS[$n] ?? [];
+        if (is_string($ratio) && in_array($ratio, $presets, true)) {
+            $mirror = implode(':', $new);
+            if (in_array($mirror, $presets, true)) {
+                $data['col_ratio'] = $mirror;
+            } else {
+                $data['col_ratio'] = self::RATIO_CUSTOM;
+                foreach ($new as $i => $w) {
+                    $data['col_' . ($i + 1) . '_zone_width'] = $w;
+                }
+            }
+        } elseif ($ratio === null || $ratio === self::RATIO_CUSTOM) {
+            $data["col_{$a}_zone_width"] = $new[$a - 1];
+            $data["col_{$b}_zone_width"] = $new[$b - 1];
+        }
+
+        return $data;
     }
 
     /** Satu bagian lebar: 'auto', atau angka 0 sampai 12 (bukan nol); selain itu 1. */

@@ -9,7 +9,7 @@ namespace App\Editor;
  *   data.grid        {cols, margin_bottom}
  *   data.cards[]     {id, container{bg,glass,glass_blur,padding,border_width,border_style,border_color,radius,shadow,hover,align_y,url,url_label},
  *                     layout{type:"row", children[] kolom}}
- *   kolom            {id, type:"column", width (1..12 | "auto"), align, children[] elemen}
+ *   kolom            {id, type:"column", width (1..12 | "auto"), align (items-*: rata HORIZONTAL isi), valign (self-*, rilis 131: posisi vertikal kolom; kosong = ikuti kartu), children[] elemen}
  *   elemen           {id, type:"element", elementType, data{content, style}}   (panelnya: BlockRegistry::element($elementType))
  *   container.url    teks: "" | internal://page|article/{slug} | https://… | /jalur (pemilih: <x-editor.url-link>, rilis 39);
  *                    container.url_label = nama tujuan yang dipilih (hanya tampilan di panel)
@@ -103,7 +103,18 @@ final class CardPanel
     {
         return [
             Field::segmented('width', 'Lebar Relatif', array_map(fn ($w) => ['value' => $w, 'label' => $w === 'auto' ? 'Auto' : (string) $w], self::WIDTHS), 1),
-            Field::segmented('align', 'Rata Vertikal Isi', self::labelled(config('cms.design.alignments', [])), 'items-start'),
+            // Rilis 131: posisi VERTIKAL kolom (self-*, kosong = ikuti "Rata Vertikal Kolom" kartu) dipisah dari rata HORIZONTAL isi.
+            // `align` lama (items-start/center/end/stretch pada pembungkus flex-col) sejak dulu mengatur isi secara horizontal; kuncinya tidak berubah, jadi data lama utuh.
+            Field::segmented('valign', 'Posisi Vertikal Kolom', array_merge(
+                [['value' => '', 'label' => 'Ikuti Kartu']],
+                array_map(fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys(\App\Content\Blocks\LayoutStyle::COLUMN_VALIGN), array_values(\App\Content\Blocks\LayoutStyle::COLUMN_VALIGN)),
+            ), ''),
+            Field::segmented('align', 'Rata Horizontal Isi', [
+                ['value' => 'items-start', 'label' => 'Kiri'],
+                ['value' => 'items-center', 'label' => 'Tengah'],
+                ['value' => 'items-end', 'label' => 'Kanan'],
+                ['value' => 'items-stretch', 'label' => 'Selebar Kolom'],
+            ], 'items-start'),
         ];
     }
 

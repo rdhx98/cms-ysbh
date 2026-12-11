@@ -393,7 +393,7 @@ final class BlockRegistry
                 Field::select('data.style.font', 'Tipe Font', config('cms.fonts', []), 'font-fraunces', $notPill, ['font' => true]),
                 // Rilis 129: Warna Teks tepat di samping Tipe Font (panel gaya mengalir ke samping; Tipe Font tersembunyi pada Pill, Warna Teks tetap)
                 Field::swatches('data.style.color', 'Warna Teks', \App\Editor\PaletteOptions::colors('text_colors'), 'text-ink-soft', 'text'),
-                // Rilis 69: enam ukuran; ketebalan = satu pilihan; efek boleh digabung; huruf = tiga tombol "Aa" (klik lagi = normal)
+                // Rilis 69: enam ukuran (rilis 135: sepuluh, sampai 6XL); ketebalan = satu pilihan; efek boleh digabung; huruf = tiga tombol "Aa" (klik lagi = normal)
                 Field::segmented('data.style.size', 'Ukuran', ElementStyle::SIZES, ElementStyle::SIZE_DEFAULT, $notPill),
                 Field::segmented('data.style.weight', 'Ketebalan', ElementStyle::WEIGHTS, ElementStyle::WEIGHT_DEFAULT, $notPill),
                 Field::glyphs('data.style.effects', 'Efek', [

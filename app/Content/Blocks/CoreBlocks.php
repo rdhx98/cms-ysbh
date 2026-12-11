@@ -62,6 +62,10 @@ final class CoreBlocks
         if ($v === '' || self::unsafeChars($v)) {
             return '';
         }
+        // Rilis 132: anchor di halaman ini ("#nama-bagian"): hanya huruf, angka, strip, garis bawah (maks. 80); bentuk lain dibuang
+        if ($v[0] === '#') {
+            return preg_match('/^#[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/D', $v) === 1 ? $v : '';
+        }
         if (preg_match('~^internal://(page|article)/([a-z0-9]+(?:-[a-z0-9]+)*)$~D', $v)) {
             if ($internal === null) {
                 return $v;
@@ -230,6 +234,10 @@ final class CoreBlocks
                 }
                 if (array_key_exists('width', $col)) {
                     $d['cards'][$i]['layout']['children'][$c]['width'] = self::fraction($col['width']);
+                }
+                // Rilis 131: posisi vertikal kolom: hanya self-start/center/end/stretch atau kosong (ikuti kartu)
+                if (array_key_exists('valign', $col)) {
+                    $d['cards'][$i]['layout']['children'][$c]['valign'] = LayoutStyle::columnSelf($col['valign']);
                 }
                 foreach (is_array($col['children'] ?? null) ? $col['children'] : [] as $e => $el) {
                     // Rilis 102: elemen Tombol berbentuk data blok Tombol (align, stack_mobile, buttons) + style; tidak punya `content`,

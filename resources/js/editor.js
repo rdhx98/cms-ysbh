@@ -419,8 +419,13 @@ export function registerEditor(Alpine) {
       } else return []
       return keys.map((k) => {
         const ids = (Array.isArray(d[k]) ? d[k] : []).filter((id) => content[id])
+        const shown = Math.max(1, Math.min(6, parseInt(d.col_count, 10) || 2))
         return {
           key: k,
+          no: zoneNo(k),
+          // Rilis 134: geser kolom (hanya blok Kolom; kolom tersembunyi tidak bisa ikut ditukar)
+          canLeft: type === 'multi-columns' && zoneNo(k) > 1 && zoneNo(k) <= shown,
+          canRight: type === 'multi-columns' && zoneNo(k) < shown,
           title: type === 'step-group' ? 'Isi langkah' : 'Kolom ' + zoneNo(k),
           hidden: type === 'multi-columns' && zoneNo(k) > (parseInt(d.col_count, 10) || 2),
           items: ids.map((id, i) => {
@@ -439,6 +444,16 @@ export function registerEditor(Alpine) {
       const s = Alpine.store('editor')
       const b = s.id && (this.$wire.content || {})[s.id]
       return b ? canon(b.type) : ''
+    },
+    // Rilis 134: geser kolom ke kiri (-1) / kanan (+1); server menukar isi dan lebarnya, validasi di sana
+    async moveCol(z, dir) {
+      const s = Alpine.store('editor')
+      if (!s.id || this.kind !== 'multi-columns' || !(dir < 0 ? z.canLeft : z.canRight)) return
+      try {
+        await this.$wire.moveColumn(s.id, z.no, dir)
+      } catch (e) {
+        /* aksi tidak ada / gagal: tidak ada yang berubah */
+      }
     },
     // ---- label per langkah (rilis 74): data.labels = { idAnak: { id, en } } pada Grup Langkah yang sedang difokus
     group() {
@@ -1565,6 +1580,11 @@ export function registerEditor(Alpine) {
       searching: false,
       open: false,
       _seq: 0,
+      // Rilis 132: jenis "Anchor di halaman ini (#)": nilai tersimpan "#nama-bagian"; daftar bagian dari server (sama dengan tautan Tombol)
+      anchors: [],
+      anchorsLoaded: false,
+      anchorsBusy: false,
+      anchorOpen: false,
       get value() {
         return String(this.vAt('') ?? '').trim()
       },
@@ -1574,10 +1594,20 @@ export function registerEditor(Alpine) {
       },
       get mode() {
         if (this.internal) return this.internal.kind
+        if (this.value.startsWith('#')) return 'anchor'
         return this.value !== '' ? 'url' : this.local
       },
       get typed() {
         return this.internal ? '' : this.vAt('')
+      },
+      // nama anchor tanpa tanda #
+      get anchorText() {
+        return this.value.replace(/^#/, '')
+      },
+      // Anchor yang tersimpan ada di daftar halaman ini? (hanya setelah daftar dimuat)
+      get anchorMissing() {
+        const v = this.anchorText
+        return this.mode === 'anchor' && this.anchorsLoaded && v !== '' && !this.anchors.some((a) => a.anchor === v)
       },
       get labelPath() {
         return this.p ? this.p + '_label' : null
@@ -1589,7 +1619,7 @@ export function registerEditor(Alpine) {
       },
       get urlWarning() {
         const v = this.value
-        if (!v || this.internal) return ''
+        if (!v || this.internal || v.startsWith('#')) return ''
         return /^(https?:\/\/\S+|\/(?!\/)\S*|mailto:\S+|tel:\S+)$/i.test(v) ? '' : 'Gunakan https://… atau jalur seperti /halaman. Skema lain (mis. javascript:) tidak dipakai.'
       },
       usable(r) {
@@ -1620,6 +1650,49 @@ export function registerEditor(Alpine) {
         this.local = 'url'
         this.writeLabel('')
         this.typeAt('', text)
+      },
+      // Anchor diketik: spasi jadi strip, tanda # di depan dibuang lalu dipasang sekali; kosong = tanpa tujuan (jenis tetap Anchor)
+      typeAnchor(text) {
+        this.local = 'anchor'
+        this.writeLabel('')
+        const v = String(text || '').trim().replace(/^#+/, '').replace(/\s+/g, '-')
+        this.typeAt('', v === '' ? '' : '#' + v)
+      },
+      async loadAnchors() {
+        if (this.anchorsBusy) return
+        this.anchorsBusy = true
+        try {
+          const r = await this.$wire.anchorChoices()
+          this.anchors = Array.isArray(r) ? r : []
+          this.anchorsLoaded = true
+        } catch (e) {
+          this.anchors = []
+          this.anchorsLoaded = false
+        } finally {
+          this.anchorsBusy = false
+        }
+      },
+      async toggleAnchors() {
+        this.anchorOpen = !this.anchorOpen
+        if (this.anchorOpen) await this.loadAnchors()
+      },
+      // Judul tanpa anchor: minta server membuatnya (otomatis dari judul), lalu pakai
+      async pickAnchor(a) {
+        let v = a && typeof a.anchor === 'string' ? a.anchor : ''
+        if (!v && a && a.id) {
+          this.anchorsBusy = true
+          try {
+            v = (await this.$wire.ensureBlockAnchor(a.id)) || ''
+          } catch (e) {
+            v = ''
+          } finally {
+            this.anchorsBusy = false
+          }
+        }
+        if (!v) return
+        this.typeAnchor(v)
+        this.anchorOpen = false
+        this.loadAnchors()
       },
       async search() {
         const q = this.q.trim()

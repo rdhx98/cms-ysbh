@@ -687,6 +687,28 @@ trait ManagesBlockStructure
         return true;
     }
 
+    /**
+     * Geser satu kolom blok Kolom ke kiri ($dir < 0) atau kanan ($dir > 0) dengan menukarnya dengan tetangganya (rilis 134). Isi kolom dan
+     * lebarnya berpindah bersama; blok di dalamnya tidak dibuat ulang (id dan isi tetap). Hanya kolom yang tampil (<= col_count).
+     * Dipanggil dari browser, jadi semuanya divalidasi: harus blok Kolom yang ada, nomor kolom dan arah sah, tetangga ada.
+     *
+     * @return bool true bila ditukar
+     */
+    public function moveColumn(string $id, int $col, int $dir): bool
+    {
+        $block = $this->content[$id] ?? null;
+        if (!is_array($block) || BlockPalette::canonical((string) ($block['type'] ?? '')) !== 'multi-columns' || $dir === 0) {
+            return false;
+        }
+        $swapped = \App\Content\Blocks\LayoutStyle::swapColumns(is_array($block['data'] ?? null) ? $block['data'] : [], $col, $col + ($dir < 0 ? -1 : 1));
+        if ($swapped === null) {
+            return false;
+        }
+        $this->content[$id]['data'] = $swapped;
+
+        return true;
+    }
+
     /** Keluarkan blok dari kontainernya: ia menjadi blok tingkat atas tepat SESUDAH kontainer itu. Blok yang sudah di tingkat atas: tidak berubah. */
     public function outdentBlock(string $id): void
     {

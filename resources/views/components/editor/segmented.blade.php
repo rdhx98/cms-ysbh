@@ -1,5 +1,5 @@
 {{--
-  <x-editor.segmented> — pilihan 2–5 opsi sebaris.
+  <x-editor.segmented> — pilihan 2–5 opsi sebaris (rilis 135: membungkus ke baris berikut bila panel terlalu sempit; Ukuran Teks punya 10 opsi).
   path = path wire lengkap (pemakaian lama)  ATAU  rel = path relatif terhadap node yang difokus (inspektur).
   options : lihat App\Editor\Options::normalize(). Glyph per opsi: dot | dot_ring | slash | square | shape | icon | html.
   default : nilai yang tampil terpilih selama path belum punya nilai.
@@ -26,7 +26,7 @@
     <span class="text-xxs font-bold text-gray-700 uppercase">{{ $label }}</span>
   @endif
 
-  <div class="flex w-fit items-center rounded-md bg-gray-200 p-0.5 shadow-inner" role="group" @if ($label) aria-label="{{ $label }}" @endif>
+  <div class="flex w-fit max-w-full flex-wrap items-center rounded-md bg-gray-200 p-0.5 shadow-inner" role="group" @if ($label) aria-label="{{ $label }}" @endif>
     @foreach ($items as $item)
       <button
         type="button"

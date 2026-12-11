@@ -33,6 +33,36 @@ final class PaletteOptions
         return ! function_exists('config') || (bool) config('cms.palette.pickers', true);
     }
 
+    /**
+     * Warna palet situs untuk panel warna Tiptap (rilis 133): [[#HEX, nama], ...]. Hex tetap (bukan var(--color-x)): penyaring RichText hanya
+     * menerima hex/rgb/hsl/nama warna, dan teks lama tidak berubah warna bila palet diubah kemudian. Slot tanpa hex dan hex yang sama dengan
+     * $exclude (preset bawaan toolbar, tanpa memperhatikan huruf besar/kecil) dilewati; hex yang sama dari dua slot hanya tampil sekali.
+     *
+     * @param list<string> $exclude daftar hex yang sudah ada di panel
+     * @return list<array{0:string,1:string}>
+     */
+    public static function textSwatches(array $exclude = []): array
+    {
+        $seen = array_map(fn ($h) => strtolower((string) $h), $exclude);
+        $out = [];
+
+        try {
+            foreach (self::colors('text_colors') as $o) {
+                $hex = strtoupper(trim((string) ($o['hex'] ?? '')));
+                if (preg_match('/^#[0-9A-F]{6}$/D', $hex) !== 1 || in_array(strtolower($hex), $seen, true)) {
+                    continue;
+                }
+                $seen[] = strtolower($hex);
+                $name = trim((string) ($o['name'] ?? ''));
+                $out[] = [$hex, $name !== '' ? $name : $hex];
+            }
+        } catch (\Throwable) {
+            return [];   // palet tidak terbaca: panel tetap memakai preset bawaan
+        }
+
+        return $out;
+    }
+
     /** @return list<array<string,mixed>> */
     public static function colors(string $configKey): array
     {

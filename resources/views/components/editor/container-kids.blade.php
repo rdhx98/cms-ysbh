@@ -3,17 +3,45 @@
   ("Isi langkah": satu baris per langkah) dan Kolom (satu kelompok per kolom, berisi blok-bloknya). Klik baris = masuk ke panel blok itu;
   breadcrumb memakai baris yang sama sebagai asal (disorot dan digulir ke tampilan). Data dibaca dari state ($wire.content), jadi ikut
   berubah seketika setelah tambah/hapus/pindah di outline. Menambah blok tetap lewat outline.
+  Rilis 134: blok Kolom: tombol ‹ › di judul tiap kolom menukar kolom dengan tetangganya (isi dan lebar ikut).
 --}}
 @props(['locales' => ['id', 'en']])
 
 <div x-data="containerKids(@js(collect(\App\Editor\BlockRegistry::all())->map(fn ($d) => $d->label)->all()), @js(! config('cms.editor.defer_style_sync', false)))" {{ $attributes->class('flex flex-col gap-3') }} data-container-kids>
   <template x-for="z in zones" x-bind:key="z.key">
     <div class="flex flex-col gap-1.5" x-bind:data-kzone="z.key">
-      <span
-        class="text-[10px] font-extrabold tracking-widest uppercase"
-        x-bind:class="isViaZone(z.key) ? 'text-forest' : 'text-gray-400'"
-        x-text="z.title + (z.hidden ? ' (tersembunyi)' : '')"
-      ></span>
+      <div class="flex items-center gap-1">
+        <span
+          class="text-[10px] font-extrabold tracking-widest uppercase"
+          x-bind:class="isViaZone(z.key) ? 'text-forest' : 'text-gray-400'"
+          x-text="z.title + (z.hidden ? ' (tersembunyi)' : '')"
+        ></span>
+        {{-- Rilis 134: geser kolom (blok Kolom): isi dan lebarnya ikut berpindah --}}
+        <span x-show="kind === 'multi-columns' && ! z.hidden" x-cloak class="ml-auto inline-flex items-center gap-0.5" data-col-move>
+          <button
+            type="button"
+            x-on:click="moveCol(z, -1)"
+            x-bind:disabled="! z.canLeft"
+            title="Geser kolom ke kiri"
+            aria-label="Geser kolom ke kiri"
+            data-col-move-left
+            class="hover:bg-sage-soft hover:text-foresty inline-flex h-5 w-5 items-center justify-center rounded text-gray-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-500"
+          >
+            <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <button
+            type="button"
+            x-on:click="moveCol(z, 1)"
+            x-bind:disabled="! z.canRight"
+            title="Geser kolom ke kanan"
+            aria-label="Geser kolom ke kanan"
+            data-col-move-right
+            class="hover:bg-sage-soft hover:text-foresty inline-flex h-5 w-5 items-center justify-center rounded text-gray-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-500"
+          >
+            <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+          </button>
+        </span>
+      </div>
       <p x-show="z.items.length === 0" class="rounded-lg bg-gray-50 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
         Kosong. Tambahkan blok lewat outline di kiri.
       </p>

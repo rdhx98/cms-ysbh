@@ -10,7 +10,8 @@ namespace App\Content\Blocks;
  *
  * Teks (data.style):
  *   size            text-[11px] XS | text-[13px] S | text-[15px] M (bawaan) | text-[18px] L | text-[21px] XL | text-[28px] 2XL
- *                   (nilai tersimpan tetap; kelas yang dicetak responsif untuk L, XL, 2XL: lihat SIZE_CLASSES, rilis 72)
+ *                   | text-[36px] 3XL | text-[48px] 4XL | text-[64px] 5XL | text-[80px] 6XL (rilis 135, judul besar)
+ *                   (nilai tersimpan tetap; kelas yang dicetak responsif untuk L dan seterusnya: lihat SIZE_CLASSES, rilis 72 dan 135)
  *   weight          font-normal (bawaan) | font-semibold | font-bold          (pilih SATU)
  *   effects         larik: "italic" | "underline" | "line-through"           (boleh digabung)
  *   text_transform  uppercase | lowercase | capitalize | normal-case (bawaan) (klik lagi = kembali ke normal-case)
@@ -24,7 +25,9 @@ namespace App\Content\Blocks;
  * Gambar (data.style): ratio auto|1/1|4/3|3/2|16/9, fit cover|contain, radius, shadow (bool, bawaan mati; rilis 100).
  *
  * Kelas yang harus terbaca pemindai Tailwind (ditulis utuh):
- * text-[11px] text-[13px] text-[15px] text-[18px] text-[21px] text-[28px] text-[16px] md:text-[18px] text-[18px] md:text-[21px] text-[22px] md:text-[28px] font-normal font-semibold font-bold italic underline line-through
+ * text-[11px] text-[13px] text-[15px] text-[18px] text-[21px] text-[28px] text-[16px] md:text-[18px] text-[18px] md:text-[21px] text-[22px] md:text-[28px] text-[36px] text-[48px] text-[64px] text-[80px]
+ * text-[28px] md:text-[36px] leading-[1.2] text-[32px] md:text-[42px] lg:text-[48px] leading-[1.15] text-[38px] md:text-[52px] lg:text-[64px] leading-[1.1] text-[44px] md:text-[64px] lg:text-[80px] leading-[1.05]
+ * font-normal font-semibold font-bold italic underline line-through
  * text-left text-center text-right text-justify w-full uppercase lowercase capitalize normal-case mb-0 mb-1 mb-1.5 mb-2 mb-3 mb-4 mb-5 mb-6 mb-8 aspect-square aspect-[4/3] aspect-[3/2] aspect-video
  * object-cover object-contain rounded-none rounded-lg rounded-2xl rounded-full w-full
  * max-w-[75ch] max-w-[60ch] max-w-[45ch] mx-auto ml-auto rounded-md rounded-xl rounded-3xl rounded-[14px] rounded-[18px] rounded-[28px]
@@ -42,11 +45,15 @@ final class ElementStyle
         'text-[18px]' => 'L',
         'text-[21px]' => 'XL',
         'text-[28px]' => '2XL',
+        'text-[36px]' => '3XL',
+        'text-[48px]' => '4XL',
+        'text-[64px]' => '5XL',
+        'text-[80px]' => '6XL',
     ];
 
     /**
      * Kelas yang dicetak untuk tiap ukuran (rilis 72). Kunci = nilai tersimpan (tidak berubah, data lama aman).
-     * XS, S, M tetap; L, XL, 2XL mengecil di HP dan penuh mulai md (768px). Ditulis utuh agar terbaca pemindai Tailwind.
+     * XS, S, M tetap; L, XL, 2XL mengecil di HP dan penuh mulai md (768px); 3XL sampai 6XL (rilis 135) bertahap md dan lg. Ditulis utuh agar terbaca pemindai Tailwind.
      */
     public const SIZE_CLASSES = [
         'text-[11px]' => 'text-[11px]',
@@ -55,6 +62,12 @@ final class ElementStyle
         'text-[18px]' => 'text-[16px] md:text-[18px]',
         'text-[21px]' => 'text-[18px] md:text-[21px]',
         'text-[28px]' => 'text-[22px] md:text-[28px]',
+        // Rilis 135: judul besar. Mengecil bertahap di HP, tablet (md), dan penuh mulai lg (1024px); membawa tinggi baris rapat
+        // (ukuran sebesar ini dengan tinggi baris 1,5 bawaan terlihat renggang). XS sampai 2XL tidak berubah.
+        'text-[36px]' => 'text-[28px] md:text-[36px] leading-[1.2]',
+        'text-[48px]' => 'text-[32px] md:text-[42px] lg:text-[48px] leading-[1.15]',
+        'text-[64px]' => 'text-[38px] md:text-[52px] lg:text-[64px] leading-[1.1]',
+        'text-[80px]' => 'text-[44px] md:text-[64px] lg:text-[80px] leading-[1.05]',
     ];
 
     public const WEIGHT_DEFAULT = 'font-normal';
