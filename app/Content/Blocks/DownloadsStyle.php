@@ -51,6 +51,22 @@ final class DownloadsStyle
         return $base . (self::layout($layout) === 'cards' ? ' h-full flex-col gap-3 p-5' : ' items-center gap-4 p-4');
     }
 
+    /** Rilis 137: butir "Segera hadir" (berkas belum dilampirkan): bukan tautan, tepi putus-putus, abu-abu. */
+    public static function soonRow(mixed $layout): string
+    {
+        return 'flex rounded-xl border border-dashed border-gray-300 bg-gray-50 text-gray-500' . (self::layout($layout) === 'cards' ? ' h-full flex-col gap-3 p-5' : ' items-center gap-4 p-4');
+    }
+
+    public static function soonBadge(): string
+    {
+        return 'inline-flex shrink-0 items-center justify-center rounded-lg bg-gray-200 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-gray-500 uppercase';
+    }
+
+    public static function soonPill(): string
+    {
+        return 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-300 ring-inset';
+    }
+
     public static function badge(mixed $color): string
     {
         return 'inline-flex shrink-0 items-center justify-center rounded-lg px-2.5 py-1 text-[11px] font-extrabold tracking-wide uppercase ' . self::BADGE[self::color($color)];

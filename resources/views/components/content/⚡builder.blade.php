@@ -1319,7 +1319,31 @@ new class extends Component {
     <x-content.canvas :frame-url="$this->previewFrameUrl" :saved-url="$this->savedPreviewUrl" :locales="$activeLocales" />
 
     {{-- ======= KANAN: tab "Halaman" (judul, slug, status, SEO) dan "Blok" (properti yang difokus) ======= --}}
-    <aside class="flex min-h-0 flex-col border-l">
+    {{-- Rilis 138: pembungkus kolom kanan. Kolom di grid TETAP selebar semula (kanvas tidak bergeser); panel (aside) melebar ke kiri sebagai LAPISAN di atas
+           kanvas lewat tombol di bilah tab (atau Ctrl+\), dan bisa diseret di tepi kirinya. Logika: Alpine.data('editorPanel') di resources/js/editor.js. --}}
+    <div class="relative min-h-0" x-data="editorPanel" x-on:keydown.window="onKey($event)" x-bind:data-wide="wide ? 'true' : 'false'" data-editor-panel>
+    <aside
+      class="absolute inset-y-0 right-0 flex min-h-0 flex-col border-l transition-[width] duration-150 ease-out motion-reduce:transition-none"
+      x-bind:class="wide ? 'z-40 shadow-2xl' : ''"
+      x-bind:style="wide ? 'width:' + width + 'px;background-color:' + bg : 'width:100%'"
+    >
+      {{-- Pegangan seret (hanya saat melebar): geser ke kiri/kanan atau tekan tombol panah. --}}
+      <div
+        x-show="wide"
+        x-cloak
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Atur lebar panel"
+        tabindex="0"
+        x-bind:aria-valuenow="width"
+        x-bind:aria-valuemin="min"
+        x-bind:aria-valuemax="max"
+        x-on:pointerdown.prevent="startDrag($event)"
+        x-on:keydown.left.prevent="nudge(24)"
+        x-on:keydown.right.prevent="nudge(-24)"
+        class="hover:bg-foresty/30 focus-visible:bg-foresty/40 absolute inset-y-0 left-0 z-10 w-1.5 -translate-x-1/2 cursor-col-resize touch-none outline-none"
+        data-panel-handle
+      ></div>
       {{-- Bilah tab hanya-ikon (rilis 49 rev 3): tab aktif = ikon + nama; yang lain ikon saja, namanya muncul sebagai tooltip saat hover/fokus (tanpa animasi). --}}
       @php
         $tabs = [['key' => 'page', 'label' => 'Halaman'], ['key' => 'block', 'label' => 'Blok']];
@@ -1330,7 +1354,8 @@ new class extends Component {
           $tabs[] = ['key' => 'audit', 'label' => 'Riwayat'];
         }
       @endphp
-      <div class="flex shrink-0 border-b text-xs font-bold" role="tablist" aria-label="Panel editor">
+      <div class="flex shrink-0 border-b">
+      <div class="flex min-w-0 flex-1 text-xs font-bold" role="tablist" aria-label="Panel editor">
         @foreach ($tabs as $t)
           <button
             type="button"
@@ -1353,6 +1378,19 @@ new class extends Component {
             @endif
           </button>
         @endforeach
+      </div>
+      <button
+        type="button"
+        x-on:click="toggle()"
+        x-bind:aria-expanded="wide ? 'true' : 'false'"
+        x-bind:aria-label="wide ? 'Ciutkan panel' : 'Lebarkan panel'"
+        x-bind:title="wide ? 'Ciutkan panel (Ctrl+\\)' : 'Lebarkan panel (Ctrl+\\)'"
+        class="flex w-10 shrink-0 items-center justify-center border-l text-gray-500 hover:bg-gray-50 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:outline-none focus-visible:ring-inset"
+        data-panel-toggle
+      >
+        <svg x-show="! wide" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5" /><path d="m18 17-5-5 5-5" /></svg>
+        <svg x-show="wide" x-cloak class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 17 5-5-5-5" /><path d="m13 17 5-5-5-5" /></svg>
+      </button>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto p-3">
@@ -1383,6 +1421,7 @@ new class extends Component {
         @endif
       </div>
     </aside>
+    </div>
   </div>
 
   {{-- Satu modal untuk semua tombol ikon. Sprite ikon (<x-editor.icon-sprite />) dipasang di LAYOUT, bukan di sini. --}}

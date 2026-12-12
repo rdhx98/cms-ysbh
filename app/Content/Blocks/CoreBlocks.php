@@ -66,7 +66,8 @@ final class CoreBlocks
         if ($v[0] === '#') {
             return preg_match('/^#[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/D', $v) === 1 ? $v : '';
         }
-        if (preg_match('~^internal://(page|article)/([a-z0-9]+(?:-[a-z0-9]+)*)$~D', $v)) {
+        // Rilis 137: boleh diakhiri "#nama-bagian" (anchor di halaman tujuan)
+        if (preg_match('~^internal://(page|article)/([a-z0-9]+(?:-[a-z0-9]+)*)(?:#[A-Za-z0-9][A-Za-z0-9_-]{0,79})?$~D', $v)) {
             if ($internal === null) {
                 return $v;
             }
@@ -272,6 +273,18 @@ final class CoreBlocks
                             $at['alt'] = self::plain($ct['alt'], 200);
                         }
                         unset($at);
+                    }
+                    // Rilis 137: tautan teks (elemen Teks): aturan sama dengan tautan Gambar; nama tujuan = teks polos. Kunci hanya diproses bila ada.
+                    if ($type === 'text') {
+                        $dt = $el['data'];
+                        $dat = &$d['cards'][$i]['layout']['children'][$c]['children'][$e]['data'];
+                        if (array_key_exists('link', $dt)) {
+                            $dat['link'] = self::link($dt['link'], $internal);
+                        }
+                        if (array_key_exists('link_label', $dt)) {
+                            $dat['link_label'] = ($dat['link'] ?? '') === '' ? '' : self::plain($dt['link_label'], 120);
+                        }
+                        unset($dat);
                     }
                     // Rilis 129: Lipat / Selengkapnya: teks tombol per bahasa = teks polos satu baris (maks. CardCollapse::LABEL_MAX); kunci lain tidak disentuh
                     if ($type === CardCollapse::TYPE) {

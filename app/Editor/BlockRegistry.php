@@ -2,6 +2,7 @@
 
 namespace App\Editor;
 
+use App\Content\Blocks\BlockSanitizer;
 use App\Content\Blocks\BoxPadding;
 use App\Content\Blocks\ButtonStyle;
 use App\Content\Blocks\ElementStyle;
@@ -136,7 +137,7 @@ final class BlockRegistry
         $copy = ['action', 'copy'];
 
         return Field::repeater('data.buttons', 'Tombol', [
-            Field::i18n('label', 'Teks Tombol'),
+            Field::i18n('label', 'Teks Tombol', false, 3, null, BlockSanitizer::BUTTON_LABEL_MAX),
             Field::segmented('action', 'Aksi', ['link' => 'Tautan', 'copy' => 'Salin teks', 'none' => 'Tanpa aksi (pil)'], 'link'),
             Field::link('link', 'Tautan', $link),
             Field::toggle('link.new_tab', 'Buka di tab baru', $link),
@@ -307,8 +308,13 @@ final class BlockRegistry
                 Field::swatches('data.node_bg', 'Warna Penanda', \App\Editor\PaletteOptions::colors('mini_bg_colors'), 'bg-forest', 'bg', ['data.node_shape', ['', 'square', 'circle', 'rounded']]),
                 Field::swatches('data.node_text', 'Warna Angka', \App\Editor\PaletteOptions::colors('text_colors'), 'text-white', 'text', ['data.node_shape', ['', 'square', 'circle', 'rounded']])->withAnd(['data.marker', ['', 'number']]),
                 Field::swatches('data.node_ink', 'Warna Angka (tanpa latar)', \App\Editor\PaletteOptions::colors('text_colors'), 'text-forest', 'text', ['data.node_shape', 'none'])->withAnd(['data.marker', ['', 'number']]),
+                // Rilis 141: font dan ukuran ANGKA (mode Angka) dan LABEL (mode Titik + label) diatur terpisah. Bawaan = tanpa kelas tambahan.
+                Field::select('data.num_font', 'Font Angka', ['' => 'Bawaan (font situs)'] + config('cms.fonts', []), '', ['data.marker', ['', 'number']], ['font' => true]),
+                Field::segmented('data.num_size', 'Ukuran Angka', StepStyle::TEXT_SIZES, StepStyle::TEXT_SIZE_DEFAULT, ['data.marker', ['', 'number']]),
                 Field::segmented('data.dot_size', 'Ukuran Titik', StepStyle::DOT_SIZES, StepStyle::DOT_DEFAULT, ['data.marker', 'dot']),
                 Field::swatches('data.label_color', 'Warna Label', \App\Editor\PaletteOptions::colors('text_colors'), 'text-forest', 'text', ['data.marker', 'dot']),
+                Field::select('data.label_font', 'Font Label', ['' => 'Bawaan (font situs)'] + config('cms.fonts', []), '', ['data.marker', 'dot'], ['font' => true]),
+                Field::segmented('data.label_size', 'Ukuran Label', StepStyle::TEXT_SIZES, StepStyle::TEXT_SIZE_DEFAULT, ['data.marker', 'dot']),
                 Field::swatches('data.line_color', 'Warna Garis', \App\Editor\PaletteOptions::colors('mini_bg_colors'), 'bg-forest', 'bg'),
                 Field::segmented('data.line_opacity', 'Kekuatan Garis', StepStyle::OPACITY, StepStyle::OPACITY_DEFAULT),
             ], defaults: [
@@ -324,6 +330,8 @@ final class BlockRegistry
                 'step_width' => StepStyle::WIDTH_DEFAULT,
                 'dot_size' => StepStyle::DOT_DEFAULT,
                 'label_color' => 'text-forest',
+                'num_font' => '', 'num_size' => StepStyle::TEXT_SIZE_DEFAULT,
+                'label_font' => '', 'label_size' => StepStyle::TEXT_SIZE_DEFAULT,
                 'gap' => 'gap-8',
                 'node_shape' => StepStyle::SHAPE_DEFAULT,
                 'node_bg' => 'bg-forest',
@@ -406,6 +414,8 @@ final class BlockRegistry
                     ['value' => 'lowercase', 'glyph' => 'aa', 'title' => 'huruf kecil'],
                     ['value' => 'capitalize', 'glyph' => 'Aa', 'title' => 'Awal Kata Besar'],
                 ], 'one', ElementStyle::CASE_DEFAULT, $notPill),
+                // Rilis 137: jarak huruf (tracking). Tidak berlaku untuk pill.
+                Field::segmented('data.style.tracking', 'Jarak Huruf', ElementStyle::TRACKINGS, ElementStyle::TRACKING_DEFAULT, $notPill),
                 // Rilis 71: rata teks per elemen (juga untuk pill). Kosong = ikuti kolom; klik tombol yang aktif = kembali ke ikuti kolom.
                 Field::glyphs('data.style.align', 'Rata Teks', [
                     ['value' => 'text-left', 'icon' => 'align-left', 'title' => 'Rata kiri'],
@@ -415,14 +425,17 @@ final class BlockRegistry
                 ], 'one', ''),
                 // Rilis 127: lebar maksimum teks (satuan ch). Penuh = selebar kolom (tampilan lama). Tidak berlaku untuk pill.
                 Field::segmented('data.style.measure', 'Lebar Teks', ElementStyle::MEASURES, ElementStyle::MEASURE_DEFAULT, $notPill),
+                // Rilis 137: tautan teks (opsional): seluruh teks elemen menjadi tautan (aturan sama dengan tautan gambar). Nama tujuan di data.link_label.
+                Field::urlLink('data.link', 'Tautan teks (opsional)'),
                 // Rilis 61: semua warna dari palet (nilai tersimpan bg-{slot}); nama lama (bg-goldy-soft) tetap tampil terpilih pada slotnya.
                 Field::swatches('data.style.pill_bg', 'Warna Latar Pill', \App\Editor\PaletteOptions::colors('mini_bg_colors'), 'bg-aurum-soft', 'bg', $isPill),
                 Field::segmented('data.style.pill_radius', 'Bentuk Pill', ['rounded-md' => 'Bulat Sedikit', 'rounded-full' => 'Lingkaran'], 'rounded-md', $isPill),
                 self::elementMargin(true),
             ], defaults: [
                 'content' => '@locales',
+                'link' => '', 'link_label' => '', // rilis 137: tautan teks
                 'style' => [
-                    'is_pill' => false, 'font' => 'font-jakarta', 'weight' => 'font-normal', 'size' => 'text-[15px]', 'text_transform' => 'normal-case', 'effects' => [], 'align' => '', 'measure' => '',
+                    'is_pill' => false, 'font' => 'font-jakarta', 'weight' => 'font-normal', 'size' => 'text-[15px]', 'text_transform' => 'normal-case', 'effects' => [], 'align' => '', 'measure' => ElementStyle::MEASURE_NEW, 'tracking' => ElementStyle::TRACKING_DEFAULT,
                     'pill_bg' => 'bg-aurum-soft', 'pill_radius' => 'rounded-md', 'color' => 'text-ink-soft', 'margin' => 'mb-2',
                 ],
             ]),

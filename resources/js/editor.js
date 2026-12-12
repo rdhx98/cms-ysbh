@@ -236,6 +236,13 @@ export function registerEditor(Alpine) {
     showLang(l) {
       return this.lang === 'both' || this.lang === l
     },
+    // Rilis 143: "#3" untuk kontainer yang difokus (Kolom, Grup Langkah); kosong bila bukan kontainer. $wire = builder.
+    numberLabel(wire) {
+      const id = this.id
+      if (!id || !wire) return ''
+      const n = containerNumbers(wire.content || {}, wire.blockOrder || [])[id]
+      return n ? '#' + n : ''
+    },
   })
 
 
@@ -255,6 +262,29 @@ export function registerEditor(Alpine) {
       }
     }
     return null
+  }
+
+  /**
+   * Rilis 143: nomor kontainer (Kolom #3) menurut urutan dokumen per jenis; sama dengan App\Editor\ContainerNumbers::map() di PHP
+   * (dan dengan nomor di menu "Pindahkan ke…"). Mengembalikan {id: nomor}.
+   */
+  const CONTAINER_TYPES = ['multi-columns', 'step-group']
+  const containerNumbers = (content, order) => {
+    const out = {}
+    const count = {}
+    const seen = {}
+    const visit = (id) => {
+      const b = content && content[id]
+      if (typeof id !== 'string' || seen[id] || !b || typeof b !== 'object') return
+      seen[id] = true
+      const t = canon(b.type)
+      if (CONTAINER_TYPES.includes(t)) out[id] = count[t] = (count[t] || 0) + 1
+      for (const [k, v] of Object.entries(b.data || {})) {
+        if (Array.isArray(v) && (k === 'children' || String(k).endsWith('_zone'))) v.forEach(visit)
+      }
+    }
+    ;(Array.isArray(order) ? order : []).forEach(visit)
+    return out
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------
@@ -561,6 +591,106 @@ export function registerEditor(Alpine) {
       const top = el.getBoundingClientRect().top + window.scrollY
       const below = parseFloat(getComputedStyle(el.parentElement).paddingBottom) || 0
       this.h = Math.max(480, Math.floor(window.innerHeight - top - below))
+    },
+  }))
+
+  /**
+   * Rilis 138: panel kanan yang bisa dilebarkan (builder: <div x-data="editorPanel">). Panel melebar ke kiri sebagai LAPISAN di atas kanvas; kolom grid-nya
+   * tidak berubah, jadi kanvas tidak ikut berubah ukuran (pratinjau tidak pindah titik putus responsif). Hanya CSS yang berganti: elemen di dalam panel
+   * (Tiptap, kisi tabel) tidak dipindah atau dibuat ulang, jadi kursor, seleksi, dan riwayat batalnya utuh.
+   *   lebar : disimpan per peramban (localStorage); keadaan melebar/ciut disimpan per tab (sessionStorage)
+   *   batas : 480px .. 55% lebar layar (tidak pernah menutup seluruh kanvas)
+   *   pintasan: Ctrl+\ (Cmd+\ di Mac) melebar/ciut
+   */
+  const PANEL_W_KEY = 'ysbh.editorPanel.w'
+  const PANEL_ON_KEY = 'ysbh.editorPanel.wide'
+  const PANEL_MIN = 480
+  const PANEL_DEFAULT = 640
+  // warna latar terdekat yang tidak transparan (panel yang melebar harus punya latar sendiri; di keadaan ciut ia memakai latar induk)
+  const solidBg = (el) => {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor
+      if (c && c !== 'transparent' && !/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(c)) return c
+    }
+    return '#ffffff'
+  }
+  const readStore = (store, key) => {
+    try {
+      return store.getItem(key)
+    } catch (e) {
+      return null
+    }
+  }
+  const writeStore = (store, key, val) => {
+    try {
+      store.setItem(key, val)
+    } catch (e) {
+      /* penyimpanan peramban mati/penuh: pengaturan hanya tidak diingat */
+    }
+  }
+  Alpine.data('editorPanel', () => ({
+    wide: false,
+    w: PANEL_DEFAULT,
+    bg: '#ffffff',
+    vw: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    min: PANEL_MIN,
+    init() {
+      const saved = parseInt(readStore(window.localStorage, PANEL_W_KEY) || '', 10)
+      if (saved > 0) this.w = saved
+      this.bg = solidBg(this.$el)
+      if (readStore(window.sessionStorage, PANEL_ON_KEY) === '1') this.wide = true
+      window.addEventListener('resize', () => {
+        this.vw = window.innerWidth
+      })
+    },
+    get max() {
+      return Math.max(PANEL_MIN, Math.floor(this.vw * 0.55))
+    },
+    get width() {
+      return Math.min(this.max, Math.max(PANEL_MIN, this.w))
+    },
+    toggle() {
+      this.set(!this.wide)
+    },
+    set(on) {
+      this.wide = !!on
+      if (this.wide) this.bg = solidBg(this.$el)
+      writeStore(window.sessionStorage, PANEL_ON_KEY, this.wide ? '1' : '0')
+    },
+    onKey(e) {
+      // Ctrl+\ (Cmd+\ di Mac). Tidak dipakai Tiptap maupun peramban; berlaku juga saat fokus ada di kotak teks.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === '\\' || e.code === 'Backslash')) {
+        e.preventDefault()
+        this.toggle()
+      }
+    },
+    startDrag(e) {
+      const startX = e.clientX
+      const startW = this.width
+      const el = e.currentTarget
+      try {
+        el.setPointerCapture(e.pointerId)
+      } catch (err) {
+        /* tidak semua peramban */
+      }
+      const move = (ev) => {
+        this.w = startW + (startX - ev.clientX)
+      }
+      const up = () => {
+        el.removeEventListener('pointermove', move)
+        el.removeEventListener('pointerup', up)
+        el.removeEventListener('pointercancel', up)
+        this.w = this.width
+        writeStore(window.localStorage, PANEL_W_KEY, String(Math.round(this.w)))
+      }
+      el.addEventListener('pointermove', move)
+      el.addEventListener('pointerup', up)
+      el.addEventListener('pointercancel', up)
+    },
+    nudge(d) {
+      this.w = this.width + d
+      this.w = this.width
+      writeStore(window.localStorage, PANEL_W_KEY, String(Math.round(this.w)))
     },
   }))
 
@@ -1280,6 +1410,39 @@ export function registerEditor(Alpine) {
   // Memperluas objek data Alpine dengan MEMPERTAHANKAN getter (spread {...a} menyalin nilainya dan menghilangkan getter).
   const extend = (base, extra) => Object.defineProperties(base, Object.getOwnPropertyDescriptors(extra))
 
+  /**
+   * Rilis 138: sakelar + tombol File Manager dalam satu baris (<x-editor.toggle-media>).
+   *   relOn  : path sakelar (boolean); def = keadaan selama kuncinya belum ada di data (blok lama)
+   *   relImg : path objek berkas {media_id, url, alt_text}
+   * Sakelar mati = tombol tidak membuka File Manager (choose() tidak melakukan apa-apa), sehingga tombol mati dan sakelar tidak pernah berselisih.
+   */
+  Alpine.data('toggleMedia', (relOn, relImg, def = false, accept = 'image', live = true) =>
+    extend(wireFieldFactory(null, relOn, def, live), {
+      get mp() {
+        const base = Alpine.store('editor').base
+        return base && relImg ? base + '.' + relImg : null
+      },
+      get on() {
+        return !!this.v
+      },
+      get file() {
+        const m = this.mp
+        return m ? String(this.$wire.$get(m + '.url') || '').split('/').pop() : ''
+      },
+      choose() {
+        const m = this.mp
+        if (!m || !this.on) return
+        const detail = { targetEvent: 'mediaSelected', targetComponentId: m }
+        if (accept !== '') detail.allowedFileType = accept
+        this.$dispatch('openFileManager', detail)
+      },
+      clear() {
+        const m = this.mp
+        if (m) this.$wire.$set(m, { media_id: null, url: '', alt_text: '' }, true)
+      },
+    }),
+  )
+
   const uid = () => 'itm_' + Math.random().toString(36).slice(2, 10)
 
   // Padanan JavaScript App\Editor\Defaults::materialize(): '@id' -> ID baru, '@locales' -> peta bahasa kosong.
@@ -1431,6 +1594,15 @@ export function registerEditor(Alpine) {
       clearRef() {
         this.$wire.$set(this.p + '.ref', '', this.live)
         this.$wire.$set(this.p + '.ref_label', '', this.live)
+        this.$wire.$set(this.p + '.anchor', '', this.live) // rilis 137: anchor milik tujuan lama
+      },
+      // Rilis 137: anchor lintas halaman (halaman/artikel): huruf, angka, strip, garis bawah; selain itu dibuang oleh server
+      get crossAnchor() {
+        return String(this.link.anchor ?? '')
+      },
+      typeCrossAnchor(text) {
+        const v = String(text || '').trim().replace(/^#+/, '').replace(/\s+/g, '-').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80)
+        this.typeAt('anchor', v)
       },
       async search() {
         const q = this.q.trim()
@@ -1570,7 +1742,7 @@ export function registerEditor(Alpine) {
    * aksi server yang sama dengan <x-editor.link> (searchLinkTargets). Nama tujuan ditulis ke "{path}_label" (hanya tampilan).
    * Keamanan alamat ditegakkan di server (CoreBlocks::link), bukan di sini.
    */
-  const INTERNAL_URL = /^internal:\/\/(page|article)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/
+  const INTERNAL_URL = /^internal:\/\/(page|article)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:#([A-Za-z0-9][A-Za-z0-9_-]{0,79}))?$/
   const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
   Alpine.data('urlLinkField', (fixed = null, rel = null, live = true) =>
     extend(wireFieldFactory(fixed, rel, null, live), {
@@ -1590,7 +1762,17 @@ export function registerEditor(Alpine) {
       },
       get internal() {
         const m = INTERNAL_URL.exec(this.value)
-        return m ? { kind: m[1], slug: m[2] } : null
+        return m ? { kind: m[1], slug: m[2], anchor: m[3] || '' } : null
+      },
+      // Rilis 137: anchor di halaman TUJUAN (lintas halaman); tersimpan sebagai akhiran "#nama" pada internal://…
+      get crossAnchor() {
+        return this.internal ? this.internal.anchor : ''
+      },
+      typeCrossAnchor(text) {
+        const i = this.internal
+        if (!i) return
+        const v = String(text || '').trim().replace(/^#+/, '').replace(/\s+/g, '-').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80)
+        this.typeAt('', 'internal://' + i.kind + '/' + i.slug + (v === '' ? '' : '#' + v))
       },
       get mode() {
         if (this.internal) return this.internal.kind
@@ -2264,6 +2446,67 @@ export function registerEditor(Alpine) {
     headerFirst: true,
     note: '',
     _t: {},
+    expanded: false, // rilis 138: kisi sedang dibuka di jendela Perluas
+    view: 'both', // rilis 140: bahasa yang tampil di jendela Perluas: 'both' (Ganda, bawaan) atau satu kode bahasa; berdiri sendiri dari `lang` panel
+    _home: null, // penanda letak asal (komentar DOM) selama diperluas
+    _root: null,
+    _dlg: null,
+
+    // Rilis 138: Perluas. Seluruh panel tabel (x-data ini) DIPINDAH ke jendela lebar, bukan digandakan, jadi kolom, baris, dan isinya sama persis;
+    // ia lingkup datanya sendiri, jadi tidak perlu pemasangan lingkup. Berkas jendela dimuat hanya saat dibutuhkan.
+    async expand(ev) {
+      if (this.expanded) return
+      const trigger = ev && ev.currentTarget ? ev.currentTarget : null
+      const { openExpandDialog, langSwitch } = await import('./expand-dialog')
+      if (this.expanded) return
+      // `this.$el` bisa tombol yang diklik (penangan klik), jadi akar komponen dicari dari tombol: akar = elemen [data-table-panel] terdekat.
+      const root = (trigger && trigger.closest('[data-table-panel]')) || this.$root
+      this._root = root
+      this._dlg = openExpandDialog({
+        title: 'Isi tabel',
+        returnFocus: trigger,
+        // Rilis 140: Ganda | EN | ID. Ganda = setiap sel tampil sebagai satu isian per bahasa, berdampingan; pilihan tidak mengubah `lang` editor utama
+        extra: () => {
+          this.view = 'both'
+          if (locales.length < 2) return null
+          return langSwitch([{ value: 'both', label: 'Ganda' }, ...locales.map((l) => ({ value: l, label: String(l).toUpperCase() }))], 'both', (v) => {
+            this.view = v
+          })
+        },
+        mount: (body) => {
+          // Penanda letak asal = ELEMEN tersembunyi ber-`wire:ignore` (bukan komentar): morph Livewire melewatinya, jadi tidak membuat panel kembar
+          // selagi jendela terbuka. `_x_teleportBack` = cara Alpine/Livewire (x-teleport) mencari komponen induk dari elemen yang dipindah ke <body>:
+          // tanpanya `$wire` di panel yang dipindah tidak menemukan komponen, lalu DIAM-DIAM tidak melakukan apa-apa (bacaan kosong, tulis hilang).
+          this._home = document.createElement('div')
+          this._home.setAttribute('wire:ignore', '')
+          this._home.style.display = 'none'
+          this._home.__livewire_ignore = true
+          root.parentNode.insertBefore(this._home, root)
+          root._x_teleportBack = this._home
+          root.classList.add('table-expanded')
+          body.appendChild(root)
+          this.expanded = true
+        },
+        unmount: () => this.collapse(),
+      })
+    },
+    collapse() {
+      const root = this._root
+      if (!root) return
+      delete root._x_teleportBack
+      if (this._home && this._home.parentNode) {
+        this._home.parentNode.insertBefore(root, this._home)
+        this._home.remove()
+      }
+      this._home = null
+      root.classList.remove('table-expanded')
+      this.expanded = false
+      this.view = 'both'
+      this._dlg = null
+    },
+    destroy() {
+      if (this._dlg) this._dlg.close()
+    },
 
     init() {
       const follow = () => {
@@ -2298,6 +2541,15 @@ export function registerEditor(Alpine) {
     get canAddColumn() {
       return this.columns.length < TABLE_LIMITS.columns
     },
+    // Bahasa yang digambar di kisi: panel = satu bahasa (`lang`); jendela Perluas = Ganda (semua) atau satu bahasa pilihan jendela
+    get editLangs() {
+      if (!this.expanded) return [this.lang]
+      return this.view === 'both' || !locales.includes(this.view) ? locales : [this.view]
+    },
+    // Bahasa tujuan "Tempel dari spreadsheet": bahasa jendela bila satu bahasa dipilih, selain itu `lang`
+    get importLang() {
+      return this.expanded && this.view !== 'both' && locales.includes(this.view) ? this.view : this.lang
+    },
     get canAddRow() {
       return this.rows.length < TABLE_LIMITS.rows
     },
@@ -2306,14 +2558,14 @@ export function registerEditor(Alpine) {
     },
 
     // ---- nilai
-    head(ci) {
+    head(ci, l = this.lang) {
       const c = this.columns[ci]
-      return (c && c.label && c.label[this.lang]) || ''
+      return (c && c.label && c.label[l]) || ''
     },
-    cell(ri, ci) {
+    cell(ri, ci, l = this.lang) {
       const r = this.rows[ri]
       const c = r && Array.isArray(r.cells) ? r.cells[ci] : null
-      return (c && c[this.lang]) || ''
+      return (c && c[l]) || ''
     },
     alignOf(ci) {
       const c = this.columns[ci]
@@ -2333,11 +2585,11 @@ export function registerEditor(Alpine) {
         if (now !== undefined) this.$wire.$set(path, now, true)
       }, 800)
     },
-    typeHead(ci, val) {
-      if (this.base) this._type(`${this.base}.data.columns.${ci}.label.${this.lang}`, val)
+    typeHead(ci, val, l = this.lang) {
+      if (this.base) this._type(`${this.base}.data.columns.${ci}.label.${l}`, val)
     },
-    typeCell(ri, ci, val) {
-      if (this.base) this._type(`${this.base}.data.rows.${ri}.cells.${ci}.${this.lang}`, val)
+    typeCell(ri, ci, val, l = this.lang) {
+      if (this.base) this._type(`${this.base}.data.rows.${ri}.cells.${ci}.${l}`, val)
     },
 
     // ---- struktur
@@ -2376,11 +2628,11 @@ export function registerEditor(Alpine) {
     },
 
     // ---- tempel dari spreadsheet
-    pasteCell(e, ri, ci) {
+    pasteCell(e, ri, ci, l = this.lang) {
       const t = (e.clipboardData || window.clipboardData)?.getData('text') || ''
       if (!/[\t\n]/.test(t.replace(/\r?\n$/, ''))) return // tempel biasa: biarkan peramban
       e.preventDefault()
-      const { table, clipped } = tableOps.fillMatrix(this.table, parseTsv(t), ri, ci, this.lang, locales, uid)
+      const { table, clipped } = tableOps.fillMatrix(this.table, parseTsv(t), ri, ci, l, locales, uid)
       this.note = clipped ? `Sebagian tidak muat (maksimal ${TABLE_LIMITS.columns} kolom, ${TABLE_LIMITS.rows} baris).` : ''
       this.commit(table)
     },
@@ -2388,8 +2640,8 @@ export function registerEditor(Alpine) {
       const m = parseTsv(this.pasteText)
       if (!m.length) return
       if (tableOps.hasText(this.table) && !window.confirm('Isi tabel sekarang akan diganti. Lanjutkan?')) return
-      const { table, clipped } = tableOps.replaceWithMatrix(m, this.headerFirst, this.lang, locales, uid)
-      this.note = clipped ? `Sebagian tidak muat (maksimal ${TABLE_LIMITS.columns} kolom, ${TABLE_LIMITS.rows} baris).` : `Terisi untuk bahasa ${this.langLabel(this.lang)}. Isi bahasa lain kosong.`
+      const { table, clipped } = tableOps.replaceWithMatrix(m, this.headerFirst, this.importLang, locales, uid)
+      this.note = clipped ? `Sebagian tidak muat (maksimal ${TABLE_LIMITS.columns} kolom, ${TABLE_LIMITS.rows} baris).` : `Terisi untuk bahasa ${this.langLabel(this.importLang)}. Isi bahasa lain kosong.`
       this.commit(table)
       this.pasteOpen = false
       this.pasteText = ''

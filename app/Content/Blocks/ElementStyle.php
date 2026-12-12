@@ -19,6 +19,8 @@ namespace App\Content\Blocks;
  *                   elemen dibuat selebar kolom (w-full), kalau tidak, kotaknya selebar teks dan rata tidak terlihat.
  *   measure         (rilis 127) lebar maksimum teks: "" Penuh (bawaan = tampilan lama) | max-w-[75ch] Lebar | max-w-[60ch] Sedang | max-w-[45ch] Sempit.
  *                   Satuan ch = lebar huruf, jadi batasnya ikut ukuran teks. Rata tengah / kanan memberi mx-auto / ml-auto agar kotak batas ikut rata.
+ *   tracking        (rilis 137) Jarak Huruf: tracking-tight Rapat | "" Normal (bawaan; tidak mencetak kelas) | tracking-wide Lebar | tracking-widest Sangat lebar.
+ *                   Tidak berlaku untuk pill (pill punya tracking-widest sendiri).
  * Semua elemen: margin  mb-0 | mb-2 | mb-3 | mb-4 | mb-6 (panel); renderer juga menerima mb-1 mb-1.5 mb-5 mb-8 (data lama).
  * Garis pemisah (rilis 124, data.style): color border-{slot palet}|border-white|border-gray-200 | thick border-t|border-t-2|border-t-4 | line border-solid|border-dashed|border-dotted
  *                   opacity opacity-20|40|60|100 | width w-full|w-1/2|w-12 | top mt-0|mt-1|mt-2|mt-4 | margin (jarak bawah, seperti elemen lain). Tanpa konten.
@@ -31,6 +33,7 @@ namespace App\Content\Blocks;
  * text-left text-center text-right text-justify w-full uppercase lowercase capitalize normal-case mb-0 mb-1 mb-1.5 mb-2 mb-3 mb-4 mb-5 mb-6 mb-8 aspect-square aspect-[4/3] aspect-[3/2] aspect-video
  * object-cover object-contain rounded-none rounded-lg rounded-2xl rounded-full w-full
  * max-w-[75ch] max-w-[60ch] max-w-[45ch] mx-auto ml-auto rounded-md rounded-xl rounded-3xl rounded-[14px] rounded-[18px] rounded-[28px]
+ * tracking-tight tracking-wide tracking-widest
  * h-0 border-t border-t-2 border-t-4 border-solid border-dashed border-dotted border-white border-gray-200 opacity-20 opacity-40 opacity-60 opacity-100 w-1/2 w-12 mt-0 mt-1 mt-2 mt-4
  */
 final class ElementStyle
@@ -108,6 +111,19 @@ final class ElementStyle
 
     /** Pendamping batas lebar menurut rata teks: tanpa ini kotak yang menyempit menempel di kiri walau teksnya rata tengah / kanan. */
     private const MEASURE_ALIGN = ['text-center' => 'mx-auto', 'text-right' => 'ml-auto'];
+
+    /** Jarak huruf (rilis 137): nilai tersimpan => label panel. Kosong = normal (tidak mencetak kelas; teks lama tidak berubah). */
+    public const TRACKING_DEFAULT = '';
+
+    public const TRACKINGS = [
+        'tracking-tight' => 'Rapat',
+        '' => 'Normal',
+        'tracking-wide' => 'Lebar',
+        'tracking-widest' => 'Sangat lebar',
+    ];
+
+    /** Lebar teks bawaan untuk elemen Teks BARU (rilis 137): "Lebar". Elemen yang sudah ada dan data tanpa kunci ini tetap Penuh. */
+    public const MEASURE_NEW = 'max-w-[75ch]';
 
     public const CASE_DEFAULT = 'normal-case';
 
@@ -318,6 +334,12 @@ final class ElementStyle
         return trim($m . ' ' . $align);
     }
 
+    /** Kelas jarak huruf (rilis 137); '' bila Normal / kosong / tidak sah. */
+    public static function tracking(mixed $value): string
+    {
+        return is_string($value) && $value !== '' && isset(self::TRACKINGS[$value]) ? $value : '';
+    }
+
     public static function textClasses(array $style): string
     {
         $size = self::pick($style['size'] ?? null, array_keys(self::SIZES), self::SIZE_DEFAULT);
@@ -332,6 +354,9 @@ final class ElementStyle
         }
         if (($m = self::measure($style)) !== '') {
             $classes[] = $m;
+        }
+        if (($t = self::tracking($style['tracking'] ?? null)) !== '') {
+            $classes[] = $t;
         }
 
         return implode(' ', $classes);

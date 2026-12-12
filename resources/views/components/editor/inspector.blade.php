@@ -68,6 +68,10 @@
     <section x-show="$store.editor.panel === @js($panel)" x-cloak data-panel="{{ $panel }}" class="flex flex-col gap-4">
       <div class="flex items-center gap-2">
         <span class="bg-foresty rounded px-2 py-0.5 text-[10px] font-extrabold tracking-widest text-white uppercase">{{ $def->label }}</span>
+        @if ($def->kind === 'block' && \App\Editor\BlockPalette::isContainer($def->type))
+          {{-- Rilis 143: nomor kontainer ini di halaman (Kolom #3), sama dengan outline dan menu "Pindahkan ke…" --}}
+          <span class="text-forest border-forest/30 rounded border px-1.5 py-0.5 text-[10px] font-extrabold" data-panel-number x-show="$store.editor.numberLabel($wire) !== ''" x-text="$store.editor.numberLabel($wire)" x-cloak title="Nomor blok ini di halaman (dipakai menu Pindahkan ke…)"></span>
+        @endif
         <span class="text-[10px] font-semibold text-gray-400 uppercase">{{ $def->kind === 'block' ? 'Blok' : 'Elemen kartu' }}</span>
       </div>
 

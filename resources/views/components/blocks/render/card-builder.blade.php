@@ -15,10 +15,7 @@
       $bg = $container["bg"] ?? "bg-white";
       // Rilis 101: efek kaca (tembus pandang + blur) menggantikan warna latar; nilai tak dikenal = latar biasa.
       // Rilis 110: kekaburan (glass_blur: halus / sedang / kuat) dipilih terpisah; bawaan sedang.
-      $glass = \App\Content\Blocks\ElementStyle::glass(
-        $container["glass"] ?? null,
-        $container["glass_blur"] ?? null,
-      );
+      $glass = \App\Content\Blocks\ElementStyle::glass($container["glass"] ?? null, $container["glass_blur"] ?? null);
       if ($glass !== "") {
         $bg = $glass;
       }
@@ -26,15 +23,9 @@
       $borderStyle = $container["border_style"] ?? "border-solid";
       $borderColor = $container["border_color"] ?? "border-gray-200";
       // Rilis 127: sudut kartu lewat daftar (pilihan panel = pilihan sudut tombol); nilai lama yang wajar tetap dihormati, selain itu bawaan lama rounded-[18px]
-      $radius = \App\Content\Blocks\ElementStyle::cardRadius(
-        $container["radius"] ?? null,
-      );
+      $radius = \App\Content\Blocks\ElementStyle::cardRadius($container["radius"] ?? null);
       // Rilis 70: "Ruang Dalam" (semua sisi) + penimpaan samping / atas-bawah (pad_x, pad_y) dari daftar putih BoxPadding
-      $padding = trim(
-        ($container["padding"] ?? "p-4") .
-          " " .
-          \App\Content\Blocks\BoxPadding::classes($container),
-      );
+      $padding = trim(($container["padding"] ?? "p-4") . " " . \App\Content\Blocks\BoxPadding::classes($container));
       $alignY = $container["align_y"] ?? "items-start";
 
       // Matikan efek hover dan link jika sedang di dalam Live Preview Editor
@@ -90,10 +81,12 @@
             @php
               // 🌟 KUNCI: Tarik properti align dari data kolom (default rata kiri/atas)
               $colAlign = $col["align"] ?? "items-start text-left";
+              // Rilis 131: posisi VERTIKAL kolom di baris (self-*); kosong = ikuti "Rata Vertikal Kolom" kartu. `align` di atas = rata HORIZONTAL isi.
+              $colSelf = \App\Content\Blocks\LayoutStyle::columnSelf($col["valign"] ?? null);
             @endphp
             {{-- 🌟 PEMBUNGKUS KOLOM (COLUMN) --}}
             <div
-              class="flex min-w-0 flex-col {{ $colAlign }} [&>*:last-child]:mb-0!"
+              class="flex min-w-0 flex-col {{ $colAlign }} {{ $colSelf }} [&>*:last-child]:mb-0!"
             >
               @php
                 // Rilis 129: elemen "Lipat / Selengkapnya" (collapse): elemen di BAWAH penanda pertama kolom terlipat di situs, satu tombol di bawahnya.
@@ -102,8 +95,7 @@
                 $foldOpen = false;
                 $foldMarker = null;
                 $foldInEditor = ($canvasMode ?? false) || $isPreview;
-                $foldHasTail =
-                  count(\App\Content\Blocks\CardCollapse::split($col["children"] ?? [])[2]) > 0;
+                $foldHasTail = count(\App\Content\Blocks\CardCollapse::split($col["children"] ?? [])[2]) > 0;
               @endphp
               @foreach ($col["children"] ?? [] as $el)
                 @php
@@ -114,14 +106,11 @@
 
                 {{-- 0. LIPAT / SELENGKAPNYA (penanda; elemen di bawahnya ikut terlipat) --}}
                 @if ($type === "collapse")
-                  @if (!$foldSeen)
+                  @if (! $foldSeen)
                     @php
                       $foldSeen = true;
                       $foldMarker = $el;
-                      $foldLabels = \App\Content\Blocks\CardCollapse::labels(
-                        $el["data"]["content"] ?? [],
-                        $lang,
-                      );
+                      $foldLabels = \App\Content\Blocks\CardCollapse::labels($el["data"]["content"] ?? [], $lang);
                     @endphp
                     @if ($foldInEditor)
                       <div
@@ -132,8 +121,7 @@
                           class="h-3.5 w-3.5 shrink-0"
                           stroke-width="2.25"
                         />
-                        Lipat: elemen di bawah garis ini terlipat di situs
-                        (tombol &ldquo;{{ $foldLabels["more"] }}&rdquo;)
+                        Lipat: elemen di bawah garis ini terlipat di situs (tombol &ldquo;{{ $foldLabels["more"] }}&rdquo;)
                       </div>
                     @elseif ($foldHasTail)
                       @php $foldOpen = true; @endphp
@@ -156,11 +144,10 @@
                   @php
                     $text = $content[$lang] ?? ($content["id"] ?? "");
                     $isPill = $style["is_pill"] ?? false;
-                    $margin = \App\Content\Blocks\ElementStyle::margin(
-                      $style["margin"] ?? null,
-                      true,
-                    );
+                    $margin = \App\Content\Blocks\ElementStyle::margin($style["margin"] ?? null, true);
                     $color = $style["color"] ?? "text-ink-soft";
+                    // Rilis 137: tautan teks (opsional). Dibersihkan di server (CoreBlocks::link); kartu yang sudah berupa tautan tidak memuat <a> lagi
+                    $textLink = ($isPreview || $cardUrl) ? "" : (string) ($el["data"]["link"] ?? "");
                   @endphp
 
                   @if (!empty(trim($text)))
@@ -169,13 +156,15 @@
                         $pillBg = $style["pill_bg"] ?? "bg-goldy-soft";
                         $pillRadius = $style["pill_radius"] ?? "rounded-md";
                       @endphp
-                      <div
-                        class="{{ trim($margin . " " . \App\Content\Blocks\ElementStyle::align($style["align"] ?? null)) }}"
-                      >
+                      <div class="{{ trim($margin . " " . \App\Content\Blocks\ElementStyle::align($style["align"] ?? null)) }}">
                         <span
                           class="inline-block {{ $pillBg }} {{ $color }} {{ $pillRadius }} px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest"
                         >
-                          {{ $text }}
+                          @if ($textLink !== "")
+                            <a href="{{ $textLink }}" class="hover:underline">{{ $text }}</a>
+                          @else
+                            {{ $text }}
+                          @endif
                         </span>
                       </div>
                     @else
@@ -187,7 +176,11 @@
                       <div
                         class="{{ $font }} {{ $look }} {{ $color }} {{ $margin }}"
                       >
-                        {{ $text }}
+                        @if ($textLink !== "")
+                          <a href="{{ $textLink }}" class="hover:underline">{{ $text }}</a>
+                        @else
+                          {{ $text }}
+                        @endif
                       </div>
                     @endif
                   @endif
@@ -200,9 +193,7 @@
                     $iconColor = $style["color"] ?? "text-foresty";
                     $iconSize = $style["size"] ?? "w-10 h-10";
                     $iconRadius = $style["radius"] ?? "rounded-[14px]";
-                    $iconMargin = \App\Content\Blocks\ElementStyle::margin(
-                      $style["margin"] ?? null,
-                    );
+                    $iconMargin = \App\Content\Blocks\ElementStyle::margin($style["margin"] ?? null);
                   @endphp
 
                   @if ($icon)
@@ -245,7 +236,7 @@
                     $imgUrl = $content["url"] ?? "";
                     // alt boleh teks biasa (panel saat ini) atau peta bahasa {id, en} (data lama)
                     $imgAlt = is_array($content["alt"] ?? null)
-                      ? $content["alt"][$lang] ?? ($content["alt"]["id"] ?? "")
+                      ? ($content["alt"][$lang] ?? ($content["alt"]["id"] ?? ""))
                       : (string) ($content["alt"] ?? "");
                     $initials = $content["text"] ?? "";
 
@@ -258,9 +249,7 @@
                     // Gaya Khusus Inisial
                     $avatarBgColor = $style["bg_color"] ?? "bg-emerald-700";
                     $avatarTextColor = $style["text_color"] ?? "text-white";
-                    $avatarMargin = \App\Content\Blocks\ElementStyle::margin(
-                      $style["margin"] ?? null,
-                    );
+                    $avatarMargin = \App\Content\Blocks\ElementStyle::margin($style["margin"] ?? null);
                     // Rilis 130: kelas foto (rasio, isi bingkai, posisi fokus, latar bingkai, bentuk) disusun satu tempat; tanpa kunci baru = tampilan lama
                     $avatarPhoto = \App\Content\Blocks\ElementStyle::avatar($style)["img"];
                   @endphp
@@ -291,18 +280,14 @@
                   @php
                     $picUrl = $content["url"] ?? "";
                     $picAlt = is_array($content["alt"] ?? null)
-                      ? $content["alt"][$lang] ?? ($content["alt"]["id"] ?? "")
+                      ? ($content["alt"][$lang] ?? ($content["alt"]["id"] ?? ""))
                       : (string) ($content["alt"] ?? "");
                     // Aturan emas yang sama dengan tombol: kartu yang sudah berupa tautan tidak boleh memuat <a> lagi; di pratinjau editor tidak ada tautan
-                    $picLink = $isPreview || $cardUrl ? "" : (string) ($content["link"] ?? "");
+                    $picLink = ($isPreview || $cardUrl) ? "" : (string) ($content["link"] ?? "");
                     $pic = \App\Content\Blocks\ElementStyle::image($style);
                     // Keterangan (rilis 70b): peta bahasa {id, en}; bahasa kosong jatuh ke id. Tampilan = keterangan blok Gambar: tengah, kecil, miring, abu-abu
                     $picCap = is_array($content["caption"] ?? null)
-                      ? trim(
-                        (string) (($content["caption"][$lang] ?? "") !== ""
-                          ? $content["caption"][$lang]
-                          : $content["caption"]["id"] ?? ""),
-                      )
+                      ? trim((string) (($content["caption"][$lang] ?? "") !== "" ? $content["caption"][$lang] : ($content["caption"]["id"] ?? "")))
                       : trim((string) ($content["caption"] ?? ""));
                   @endphp
 
@@ -311,28 +296,14 @@
                       <div class="{{ $pic['wrap'] }}">
                         @if ($picLink)
                           <a href="{{ $picLink }}" class="block h-full w-full">
-                            <img
-                              src="{{ $picUrl }}"
-                              alt="{{ $picAlt }}"
-                              loading="lazy"
-                              class="{{ $pic['img'] }}"
-                            />
+                            <img src="{{ $picUrl }}" alt="{{ $picAlt }}" loading="lazy" class="{{ $pic['img'] }}" />
                           </a>
                         @else
-                          <img
-                            src="{{ $picUrl }}"
-                            alt="{{ $picAlt }}"
-                            loading="lazy"
-                            class="{{ $pic['img'] }}"
-                          />
+                          <img src="{{ $picUrl }}" alt="{{ $picAlt }}" loading="lazy" class="{{ $pic['img'] }}" />
                         @endif
                       </div>
                       @if ($picCap !== "")
-                        <figcaption
-                          class="mt-2 text-center text-sm leading-relaxed text-gray-500 italic"
-                        >
-                          {{ $picCap }}
-                        </figcaption>
+                        <figcaption class="mt-2 text-center text-sm leading-relaxed text-gray-500 italic">{{ $picCap }}</figcaption>
                       @endif
                     </figure>
                   @endif
@@ -377,9 +348,7 @@
                   @endphp
 
                   @if ($btnLabel)
-                    <div
-                      class="{{ $btnMargin }} flex w-full {{ $wrapperAlign }}"
-                    >
+                    <div class="{{ $btnMargin }} flex w-full {{ $wrapperAlign }}">
                       {{-- Aturan Emas: Jika Kartu Induk punya URL, tombol ini JANGAN dirender sebagai tag <a> agar HTML tidak error --}}
                       <{{ $cardUrl ? 'span' : 'a' }}
                         {!! $cardUrl ? "" : 'href="' . htmlspecialchars($btnUrl) . '"' !!}
@@ -392,9 +361,7 @@
 
                   {{-- 4b. RENDER TOMBOL BUILDER (rilis 102): tombol tautan atau "Salin teks"; renderer blok Tombol yang sama --}}
                 @elseif ($type === "button-builder")
-                  <div
-                    class="w-full {{ \App\Content\Blocks\ElementStyle::margin($style["margin"] ?? null) }}"
-                  >
+                  <div class="w-full {{ \App\Content\Blocks\ElementStyle::margin($style["margin"] ?? null) }}">
                     <x-blocks.render.button-builder
                       :data="$el['data'] ?? []"
                       :lang="$lang"
@@ -483,53 +450,39 @@
 
               @endforeach
               @if ($foldOpen)
-              {{-- tutup kelompok terlipat, lalu tombol di bawahnya (Rilis 129) --}}
-              @php
-                $foldStyle = $foldMarker["data"]["style"] ?? [];
-                $foldMargin = \App\Content\Blocks\ElementStyle::margin(
-                  $foldStyle["margin"] ?? null,
-                );
-                $foldId = preg_replace(
-                  "/[^A-Za-z0-9_-]/",
-                  "",
-                  (string) ($foldMarker["id"] ?? ""),
-                );
-              @endphp
-            </div>
-            <div
-              class="flex w-full {{ \App\Content\Blocks\CardCollapse::alignClass($foldStyle) }} {{ $foldMargin }}"
-            >
-              <button
-                type="button"
-                x-on:click.prevent="open = !open"
-                x-bind:aria-expanded="open.toString()"
-                aria-controls="fold-{{ $foldId }}"
-                class="inline-flex cursor-pointer items-center outline-none {{ \App\Content\Blocks\CardCollapse::lookClass($foldStyle) }}"
-              >
-                <span x-show="!open">{{
-                  $foldLabels[
-                    "more"
-                  ]
-                }}</span>
-                <span x-show="open" x-cloak>{{
-                  $foldLabels[
-                    "less"
-                  ]
-                }}</span>
-                <span
-                  class="inline-flex transition-transform duration-300"
-                  x-bind:class="open ? 'rotate-180' : ''"
-                >
-                  <x-dynamic-component
-                    component="lucide-chevron-down"
-                    class="h-4 w-4"
-                    stroke-width="2.5"
-                  />
-                </span>
-              </button>
-            </div>
-            </div>
-            @endif
+                {{-- tutup kelompok terlipat, lalu tombol di bawahnya (Rilis 129) --}}
+                @php
+                  $foldStyle = $foldMarker["data"]["style"] ?? [];
+                  $foldMargin = \App\Content\Blocks\ElementStyle::margin($foldStyle["margin"] ?? null);
+                  $foldId = preg_replace("/[^A-Za-z0-9_-]/", "", (string) ($foldMarker["id"] ?? ""));
+                @endphp
+                  </div>
+                  <div
+                    class="flex w-full {{ \App\Content\Blocks\CardCollapse::alignClass($foldStyle) }} {{ $foldMargin }}"
+                  >
+                    <button
+                      type="button"
+                      x-on:click.prevent="open = !open"
+                      x-bind:aria-expanded="open.toString()"
+                      aria-controls="fold-{{ $foldId }}"
+                      class="inline-flex cursor-pointer items-center outline-none {{ \App\Content\Blocks\CardCollapse::lookClass($foldStyle) }}"
+                    >
+                      <span x-show="! open">{{ $foldLabels["more"] }}</span>
+                      <span x-show="open" x-cloak>{{ $foldLabels["less"] }}</span>
+                      <span
+                        class="inline-flex transition-transform duration-300"
+                        x-bind:class="open ? 'rotate-180' : ''"
+                      >
+                        <x-dynamic-component
+                          component="lucide-chevron-down"
+                          class="h-4 w-4"
+                          stroke-width="2.5"
+                        />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              @endif
             </div>
           @endforeach
         </div>

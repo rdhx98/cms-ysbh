@@ -1,16 +1,20 @@
 {{--
-Blok Kolom (renderer proyek, rilis 35). Letakkan di resources/views/components/blocks/render/multi-columns.blade.php (CMS dan landing).
+  Blok Kolom (renderer proyek, rilis 35). Letakkan di resources/views/components/blocks/render/multi-columns.blade.php (CMS dan landing).
 
-Tinggi baris grid = kolom TERTINGGI. Kolom lain diregangkan (self-stretch) sebesar itu, lalu isinya disejajarkan pada sumbu Y
-terhadap tinggi tersebut: Atas / Tengah / Bawah / Bagi rata (data.align_y -> justify-start|center|end|between).
-Gambar bertinggi "Penuh" mengisi sisa tinggi kolom, dan blok anak (Tombol, Video, Galeri, ...) memakai Jarak Bawah-nya sendiri
-(lihat LayoutStyle::columnChildClass).
-Lebar kolom (rilis 100): LayoutStyle::columnTemplate() membaca data.col_ratio (equal | pola seperti 1:2 | custom) dan data.col_N_zone_width. Mulai layar md;
-di bawahnya kolom menumpuk.
-Kanvas editor ($canvasMode): tiap kolom berbingkai putus-putus, kolom kosong menampilkan kotak penanda, dan tiap blok anak bisa dipilih.
+  Tinggi baris grid = kolom TERTINGGI. Kolom lain diregangkan (self-stretch) sebesar itu, lalu isinya disejajarkan pada sumbu Y
+  terhadap tinggi tersebut: Atas / Tengah / Bawah / Bagi rata (data.align_y -> justify-start|center|end|between).
+  Gambar bertinggi "Penuh" mengisi sisa tinggi kolom, dan blok anak (Tombol, Video, Galeri, ...) memakai Jarak Bawah-nya sendiri
+  (lihat LayoutStyle::columnChildClass).
+  Lebar kolom (rilis 100): LayoutStyle::columnTemplate() membaca data.col_ratio (equal | pola seperti 1:2 | custom) dan data.col_N_zone_width. Mulai layar md;
+  di bawahnya kolom menumpuk.
+  Kanvas editor ($canvasMode): tiap kolom berbingkai putus-putus, kolom kosong menampilkan kotak penanda, dan tiap blok anak bisa dipilih.
 
-Kelas yang dicetak lewat variabel ada UTUH di app/Content/Blocks/LayoutStyle.php (terbaca Tailwind). Daftar sah rata Y:
-justify-start justify-center justify-end justify-between
+  Rilis 142: Jarak Bawah "tight" (data.margin_bottom = mb-0) kini benar-benar nol. Dulu grid selalu memakai mb-8 (32px) tertulis tetap, di samping
+  margin dari pembungkus (Spacing::wrapperClass), sehingga "tight" masih menyisakan sekitar 32px. Pilihan Jarak Bawah lain, dan data tanpa
+  pilihan, tampil sama persis seperti sebelumnya (mb-8 tetap).
+
+  Kelas yang dicetak lewat variabel ada UTUH di app/Content/Blocks/LayoutStyle.php (terbaca Tailwind). Daftar sah rata Y:
+  justify-start justify-center justify-end justify-between
 --}}
 @props (["block", "data", "lang", "allContent"])
 
@@ -26,6 +30,12 @@ justify-start justify-center justify-end justify-between
 
   $marginChoices = array_column(config("cms.design.margin_bottom", []), "value"); // Jarak Bawah blok anak (Tombol, Video, dst.), lihat LayoutStyle::columnChildClass
 
+  // rilis 142: Jarak Bawah "tight" = nol sungguhan; hanya bila mb-0 memang pilihan sah di config (sama dengan aturan pembungkus, Spacing::wrapperClass)
+  $zeroBottom =
+    is_string($data["margin_bottom"] ?? null) &&
+    trim($data["margin_bottom"]) === "mb-0" &&
+    ($marginChoices === [] || in_array("mb-0", $marginChoices, true));
+
   $isReverseMobile = $data["mobile_reverse"] ?? false;
   $gapClass = $data["gap"] ?? "gap-2"; // jarak antar blok di dalam satu kolom
   $alignYClass = \App\Content\Blocks\LayoutStyle::alignY(
@@ -37,7 +47,7 @@ justify-start justify-center justify-end justify-between
 {{-- 2. Variabel CSS --md-grid-cols + kelas Tailwind MD. md:items-stretch = tiap kolom setinggi kolom tertinggi --}}
 <div
   id="{{ $block['anchor'] ?? '' }}"
-  class="reveal animate-scroll-reveal mb-8 grid w-full grid-cols-1 gap-6 md:[grid-template-columns:var(--md-grid-cols)] md:items-stretch"
+  class="grid grid-cols-1 md:[grid-template-columns:var(--md-grid-cols)] md:items-stretch gap-6 w-full {{ $zeroBottom ? 'mb-0' : 'mb-8' }} reveal animate-scroll-reveal"
   style="--md-grid-cols: {{ $gridTemplateStr }};"
 >
   @for ($i = 1; $i <= $colCount; $i++)

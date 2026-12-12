@@ -15,6 +15,7 @@
   'live' => null,
   'slug' => false, // kolom slug: spasi/simbol jadi '-' saat mengetik
   'counter' => null, // batas anjuran karakter (mis. 160 untuk deskripsi SEO); hanya penunjuk, bukan pembatas
+  'maxlength' => null, // rilis 137: batas KERAS (atribut maxlength), dipasang bersama penghitung bila diberikan lewat Field::i18n(..., max)
 ])
 
 @php
@@ -32,6 +33,7 @@
       @if ($multi)
         <textarea
           rows="{{ $rows }}"
+          @if ($maxlength) maxlength="{{ (int) $maxlength }}" @endif
           placeholder="{{ $placeholder }}"
           x-bind:value="vAt(@js($lang))"
           x-on:input="typeAt(@js($lang), $event.target.value)"
@@ -40,6 +42,7 @@
       @else
         <input
           type="text"
+          @if ($maxlength) maxlength="{{ (int) $maxlength }}" @endif
           placeholder="{{ $placeholder }}"
           x-bind:value="vAt(@js($lang))"
           @if ($slug)

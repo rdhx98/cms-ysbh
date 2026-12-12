@@ -26,6 +26,7 @@
 import { Editor, Extension, Node } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { openExpandDialog, langSwitch } from './expand-dialog'
 
 const BLOCK_START = /^\s*<(?:p|ul|ol|blockquote|pre|h[1-6]|table|div|hr|figure)[\s>/]/i
 
@@ -256,6 +257,12 @@ export function singleLineExtensions(exts) {
   ]
 }
 
+// Rilis 138: jendela Perluas yang sedang terbuka (satu untuk seluruh halaman; lihat expand-dialog.js)
+let openedDialog = null
+const closeExpanded = () => {
+  if (openedDialog) openedDialog.close()
+}
+
 export function registerRich(Alpine, { wireFieldFactory, extend, extensions }) {
   /**
    * @param fixed  path wire lengkap (atau null)
@@ -267,6 +274,8 @@ export function registerRich(Alpine, { wireFieldFactory, extend, extensions }) {
    */
   Alpine.data('richField', (fixed = null, rel = null, lang = 'id', multi = false, live = true, look = {}) => {
     let editor = null // non-reaktif: Alpine tidak boleh membungkus Tiptap dengan proxy
+    let home = null // rilis 138: penanda letak asal kotak editor selama jendela Perluas terbuka (null = tidak diperluas)
+    let wrap = null // pembungkus (label bahasa + kotak) di dalam jendela
     let silent = false // true saat kita sendiri yang mengisi editor: onUpdate diabaikan
     const base = [...prepareExtensions(extensions), LightTextHint]
     const exts = multi ? base : singleLineExtensions(base)
@@ -365,6 +374,7 @@ export function registerRich(Alpine, { wireFieldFactory, extend, extensions }) {
         this.mode = 'edit'
       },
       unmount() {
+        if (home) closeExpanded() // jendela Perluas masih terbuka: tutup dulu agar kotak kembali ke panel
         if (editor) {
           if (window.activeTiptapEditor === editor) window.activeTiptapEditor = null
           editor.destroy()
@@ -372,6 +382,92 @@ export function registerRich(Alpine, { wireFieldFactory, extend, extensions }) {
         }
         this.mode = 'off'
         this.showLinkModal = false
+      },
+      // ------------------------------------------------------------------ Perluas (rilis 138)
+      // Kotak editor (toolbar + area ketik) DIPINDAH ke jendela, bukan digandakan: instans Tiptap yang sama, jadi isi, kursor, dan riwayat batal utuh.
+      // Alpine mencari lingkup data lewat induk elemen, jadi saat kotak berada di <body> lingkupnya dipasang eksplisit (cara yang sama dengan x-teleport).
+      attachBox(container) {
+        const box = this.$refs.box
+        if (!box || home || this.mode !== 'edit') return false
+        // Penanda letak asal = ELEMEN tersembunyi ber-`wire:ignore` (bukan komentar): morph Livewire melewatinya, jadi tidak membuat kotak kembar di panel
+        // selagi jendela terbuka. `_x_teleportBack` = cara Alpine/Livewire (x-teleport) mencari komponen induk dari elemen yang dipindah ke <body>;
+        // tanpanya `$wire` di dalam kotak tak menemukan komponen Livewire.
+        home = document.createElement('div')
+        home.toggleAttribute('wire:ignore', true)
+        home.style.display = 'none'
+        home.__livewire_ignore = true
+        box.parentNode.insertBefore(home, box)
+        box._x_dataStack = Alpine.closestDataStack(home.parentNode)
+        box._x_teleportBack = home
+        box.classList.add('rte-expanded')
+        wrap = document.createElement('div')
+        const tag = document.createElement('div')
+        tag.textContent = lang.toUpperCase()
+        tag.style.cssText = 'margin-bottom:4px;font-size:10px;font-weight:700;color:#064f3b'
+        wrap.append(tag, box)
+        container.appendChild(wrap)
+        return true
+      },
+      returnBox() {
+        const box = this.$refs.box
+        if (!home || !box) return
+        box.classList.remove('rte-expanded')
+        delete box._x_teleportBack
+        home.parentNode.insertBefore(box, home)
+        home.remove()
+        home = null
+        if (wrap) wrap.remove()
+        wrap = null
+      },
+      get expanded() {
+        return home !== null
+      },
+      expand(ev) {
+        if (this.mode !== 'edit' || home) return
+        // Catatan: di dalam penangan klik `this.$el` bisa menunjuk tombol yang diklik, bukan akar komponen; jadi kelompok dicari dari tombol/akar
+        // lewat atribut, dan bahasa lain dikenali dari kodenya (bukan dari perbandingan elemen).
+        const from = ev && ev.currentTarget ? ev.currentTarget : this.$el
+        const group = from.closest('[data-rich-group]')
+        // Semua bahasa yang bisa disunting, berurutan seperti di panel (bahasa ini = `this`; bahasa lain dikenali dari kodenya, bukan dari perbandingan elemen).
+        const all = [...(group ? group.querySelectorAll('[data-rich-lang]') : [])]
+          .map((n) => (n.getAttribute('data-rich-lang') === lang ? this : Alpine.$data(n)))
+          .filter((c) => c && (c === this || (c.mode === 'edit' && !c.expanded)))
+        if (!all.includes(this)) all.unshift(this)
+        const trigger = ev && ev.currentTarget ? ev.currentTarget : null
+        const label = (group && group.querySelector('[data-rich-label]')?.textContent.trim()) || 'Teks'
+        let view = 'both'
+        // Rilis 140: Ganda (semua bahasa berdampingan, bawaan) atau satu bahasa. Kotak dikembalikan lalu dipasang lagi berurutan agar urutannya tetap.
+        const show = (body, v) => {
+          view = v
+          for (const c of all) c.returnBox()
+          const want = all.filter((c) => v === 'both' || c.lang === v)
+          body.style.display = want.length > 1 ? 'grid' : 'block'
+          body.style.gridTemplateColumns = want.length > 1 ? 'repeat(' + want.length + ',minmax(0,1fr))' : ''
+          body.style.gap = want.length > 1 ? '16px' : ''
+          for (const c of want) c.attachBox(body)
+          const first = want.find((c) => c.getEditor())
+          if (first) first.getEditor().commands.focus()
+        }
+        openedDialog = openExpandDialog({
+          title: label,
+          returnFocus: trigger,
+          canClose: () => !all.some((c) => c.showLinkModal),
+          extra: (body) => {
+            if (all.length < 2) return null
+            return langSwitch([{ value: 'both', label: 'Ganda' }, ...all.map((c) => ({ value: c.lang, label: String(c.lang).toUpperCase() }))], 'both', (v) => show(body, v))
+          },
+          mount: (body) => {
+            show(body, 'both')
+          },
+          unmount: () => {
+            for (const c of all) c.returnBox()
+            openedDialog = null
+          },
+          opened: () => {
+            const e = editor
+            if (e) e.commands.focus()
+          },
+        })
       },
       forceEdit() {
         if (!window.confirm('Format khusus di teks ini (mis. tabel, gambar, atau judul) bisa hilang saat disunting. Lanjutkan?')) return

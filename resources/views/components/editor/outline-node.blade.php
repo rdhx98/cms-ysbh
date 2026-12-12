@@ -29,7 +29,7 @@
   - Kepala seksi yang punya blok: panah lipat/buka (keadaan `folded` di Alpine outline) dan lencana "N blok" saat terlipat; Naik/Turun menggeser seluruh
     seksi; Duplikat dan Hapus membuka dialog pilihan (hanya pemisah / seluruh seksi). Pemisah tanpa blok: salin langsung, hapus dengan konfirmasi biasa.
 --}}
-@props(['id', 'content', 'depth' => 0, 'index' => 0, 'count' => 1, 'parent' => null, 'zone' => null, 'prev' => null, 'zoneHidden' => false, 'tint' => null, 'section' => null, 'head' => false])
+@props(['id', 'content', 'depth' => 0, 'index' => 0, 'count' => 1, 'parent' => null, 'zone' => null, 'prev' => null, 'zoneHidden' => false, 'tint' => null, 'section' => null, 'head' => false, 'numbers' => []])
 
 @php
   $block = $content[$id] ?? null;
@@ -134,6 +134,10 @@
       >
         <svg class="mt-px h-3.5 w-3.5 shrink-0"><use href="#icon-{{ \App\Editor\BlockPalette::icon($type) }}"></use></svg>
         <span class="min-w-0 flex-1 text-xs leading-snug font-semibold {{ $labelClass }}" data-outline-label x-text="label(@js($id)) || @js($typeLabel)"></span>
+        @if (isset($numbers[$id]))
+          {{-- Rilis 143: nomor kontainer (Kolom #3), sama dengan yang dipakai menu "Pindahkan ke…" --}}
+          <span class="mt-px shrink-0 rounded bg-black/10 px-1.5 text-[10px] leading-4 font-extrabold" data-outline-number title="{{ $typeLabel }} nomor {{ $numbers[$id] }} di halaman ini (dipakai menu Pindahkan ke…)">#{{ $numbers[$id] }}</span>
+        @endif
         @if ($isDivider && $hex !== null)
           <span class="ol-chip" style="background-color: {{ $hex }}" data-outline-chip aria-hidden="true"></span>
         @endif
@@ -202,7 +206,7 @@
           @endif
 
           @foreach ($children as $i => $childId)
-            <x-editor.outline-node :id="$childId" :content="$content" :depth="$depth + 1" :index="$i" :count="count($children)"
+            <x-editor.outline-node :numbers="$numbers" :id="$childId" :content="$content" :depth="$depth + 1" :index="$i" :count="count($children)"
               :parent="$id" :zone="$zone['key']" :prev="$children[$i - 1] ?? null" :zone-hidden="$zone['hidden']" />
           @endforeach
 

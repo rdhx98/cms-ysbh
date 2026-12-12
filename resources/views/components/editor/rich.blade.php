@@ -62,6 +62,15 @@
   [data-rich-editor] [style*="clamp(1.5rem"] {
     font-size: 1.25rem !important;
   }
+  /* Rilis 138: kotak editor di jendela Perluas */
+  .rte-expanded [data-rich-editor] {
+    min-height: 46vh;
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+  .rte-expanded [data-rich-editor] .ProseMirror {
+    min-height: 44vh;
+  }
   [data-rich-editor] .rte-light {
     background: #374151;
     border-radius: 3px;
@@ -75,9 +84,10 @@
       "flex flex-col gap-1",
     )
   }}
+  data-rich-group
 >
   @if ($label)
-    <span class="text-xxs font-bold text-gray-700 uppercase">{{ $label }}</span>
+    <span class="text-xxs font-bold text-gray-700 uppercase" data-rich-label>{{ $label }}</span>
   @endif
 
   @foreach ($locales as $lang)
@@ -85,11 +95,28 @@
       class="relative"
       x-show="$store.editor.showLang(@js($lang))"
       x-data="richField(@js($path), {!! \App\Editor\Rel::js($rel, $relExpr ?? null) !!}, @js($lang), @js((bool) $multi), @js($isLive), @js($look))"
+      data-rich-lang="{{ $lang }}"
     >
-      <span
-        class="bg-sage-soft text-foresty mb-0.5 inline-block rounded px-1.5 text-[9px] font-bold uppercase"
-        >{{ $lang }}</span
-      >
+      <div class="mb-0.5 flex items-center justify-between gap-2">
+        <span
+          class="bg-sage-soft text-foresty inline-block rounded px-1.5 text-[9px] font-bold uppercase"
+          >{{ $lang }}</span
+        >
+        {{-- Rilis 138: buka editor ini di jendela lebar (instans yang sama dipindah, bukan digandakan) --}}
+        <button
+          type="button"
+          x-show="mode === 'edit'"
+          x-cloak
+          x-on:click="expand($event)"
+          aria-haspopup="dialog"
+          title="Perluas editor"
+          class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-gray-500 hover:bg-gray-100 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:outline-none"
+          data-rich-expand
+        >
+          <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+          Perluas
+        </button>
+      </div>
 
       {{-- Belum ada blok yang difokus --}}
       <div
@@ -102,6 +129,7 @@
       {{-- Tiptap terpasang --}}
       {{-- tanpa overflow-hidden: panel warna/lainnya di toolbar muncul di bawah toolbar dan melewati kotak --}}
       <div
+        x-ref="box"
         x-show="mode === 'edit'"
         x-cloak
         class="focus-within:border-foresty rounded-lg border border-gray-200 bg-white shadow-sm"

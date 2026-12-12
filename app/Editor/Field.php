@@ -29,6 +29,16 @@ final class Field
         return new self($this->type, $this->key, $this->label, $this->options, $this->default, $this->when, $this->extra + ['and' => $cond]);
     }
 
+    /**
+     * Rilis 138: nilai yang dipakai syarat `when` selama kunci pengendalinya belum ada di data (mis. blok lama yang disimpan sebelum
+     * kunci itu ada). Tanpa ini syarat membaca "kosong" dan kontrolnya tersembunyi, padahal sakelar pengendalinya TAMPIL menyala
+     * (sakelar memakai nilai bawaan, syarat tidak). Hanya menulis extra['when_default'] bila diminta; definisi lama tidak berubah.
+     */
+    public function whenDefault(mixed $value): self
+    {
+        return new self($this->type, $this->key, $this->label, $this->options, $this->default, $this->when, $this->extra + ['when_default' => $value]);
+    }
+
     public static function segmented(string $key, string $label, array $options, mixed $default = null, ?array $when = null, array $extra = []): self
     {
         return new self('segmented', $key, $label, $options, $default, $when, $extra);
@@ -86,9 +96,18 @@ final class Field
     }
 
     /** Teks per bahasa: key menunjuk ke objek {id, en}. */
-    public static function i18n(string $key, string $label, bool $multi = false, int $rows = 3, ?array $when = null): self
+    /**
+     * Rilis 137: $max (opsional) = batas karakter per bahasa: kotak memasang maxlength dan penghitung "n/max", jadi pemotongan oleh
+     * pembersih di server tidak lagi diam-diam. Tanpa $max kunci 'max' TIDAK ditulis (definisi lama persis sama).
+     */
+    public static function i18n(string $key, string $label, bool $multi = false, int $rows = 3, ?array $when = null, ?int $max = null): self
     {
-        return new self('i18n', $key, $label, [], null, $when, ['multi' => $multi, 'rows' => $rows]);
+        $extra = ['multi' => $multi, 'rows' => $rows];
+        if ($max !== null && $max > 0) {
+            $extra['max'] = $max;
+        }
+
+        return new self('i18n', $key, $label, [], null, $when, $extra);
     }
 
     /**
@@ -136,6 +155,16 @@ final class Field
     public static function media(string $key, string $label, string $accept = 'image', ?array $when = null, ?string $button = null): self
     {
         return new self('media', $key, $label, [], null, $when, ['accept' => $accept] + ($button !== null ? ['button' => $button] : []));
+    }
+
+    /**
+     * Rilis 138: SATU BARIS sakelar (toggle) + tombol File Manager. Sakelar mati = tombol ikut mati (redup, tak bisa diklik).
+     * `key` = path sakelar (boolean); `mediaKey` = path objek berkas ({media_id, url, alt_text}), keduanya RELATIF. `default` = keadaan sakelar
+     * selama kuncinya belum ada di data (blok lama). Bukan tipe sebaris: digambar di alur isi, tidak di kartu sakelar bawah panel.
+     */
+    public static function toggleMedia(string $key, string $label, string $mediaKey, string $accept = 'image', bool $default = false, ?string $button = null, ?array $when = null): self
+    {
+        return new self('togglemedia', $key, $label, [], $default, $when, ['media' => $mediaKey, 'accept' => $accept] + ($button !== null ? ['button' => $button] : []));
     }
 
     /**

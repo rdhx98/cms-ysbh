@@ -27,6 +27,10 @@ use App\Content\Palette;
  *   start        right (bawaan) | left   sisi kartu pertama pada poros tengah
  *   dot_size     s | m (bawaan) | l      ukuran titik
  *   label_color  text-{slot}|text-white  warna label pada mode titik
+ *   num_font     '' (bawaan) | font-{nama}   rilis 141: font angka (mode Angka); nama dari config('cms.fonts') bila daftarnya diberikan, selain itu pola font-[a-z0-9-]+
+ *   num_size     xs | s | m (bawaan) | l | xl   rilis 141: ukuran angka (mode Angka); m = tanpa kelas (perilaku lama)
+ *   label_font   '' (bawaan) | font-{nama}   rilis 141: font label (mode Titik + label), terpisah dari font angka
+ *   label_size   xs | s | m (bawaan) | l | xl   rilis 141: ukuran label (mode Titik + label); titik ikut turun-naik agar tetap sejajar baris pertama label
  *   start_edge   bottom (bawaan) | top   sisi kartu pertama pada poros tengah horizontal (rilis 75)
  *   fit          fixed (bawaan) | overflow   horizontal: poros memenuhi kontainer, atau selebar isi dan bisa digeser (rilis 75)
  *   justify      start (bawaan) | center | between   horizontal fixed: sebaran langkah
@@ -40,6 +44,12 @@ use App\Content\Palette;
  */
 final class StepStyle
 {
+    /**
+     * Versi renderer (opsional/render-step-group/step-group.blade.php) yang dituntut kit ini. Renderer memuat penanda `{{-- step-renderer: N --}}`;
+     * panel Grup Langkah memperingatkan bila renderer proyek lebih lama (lihat App\Editor\StepRendererCheck).
+     */
+    public const RENDERER_VERSION = 141;
+
     public const SHAPE_DEFAULT = 'circle';
 
     /** Label panel. Urutan = urutan tombol. */
@@ -157,6 +167,31 @@ final class StepStyle
      */
     private const DOT_ROUNDED = ['s' => 'rounded-xs', 'm' => 'rounded-sm', 'l' => 'rounded-md'];
 
+    /** Rilis 141: ukuran angka dan label. m = bawaan lama (angka: mewarisi; label: text-base leading-6). */
+    public const TEXT_SIZE_DEFAULT = 'm';
+
+    public const TEXT_SIZES = [
+        'xs' => 'XS',
+        's' => 'S',
+        'm' => 'M',
+        'l' => 'L',
+        'xl' => 'XL',
+    ];
+
+    /** Kelas angka per ukuran ('m' = tanpa kelas). Ditulis utuh agar terbaca pemindai Tailwind. */
+    private const NUM_SIZE_CLASS = ['xs' => 'text-[11px]', 's' => 'text-[13px]', 'm' => '', 'l' => 'text-xl', 'xl' => 'text-2xl'];
+
+    /** Kelas label per ukuran: ukuran + tinggi baris tetap (px di LABEL_LINE) agar titik bisa disejajarkan. */
+    private const LABEL_SIZE_CLASS = [
+        'xs' => 'text-[11px] leading-4',
+        's' => 'text-[13px] leading-5',
+        'm' => 'text-base leading-6',
+        'l' => 'text-xl leading-7',
+        'xl' => 'text-2xl leading-8',
+    ];
+
+    private const LABEL_LINE = ['xs' => 16, 's' => 20, 'm' => 24, 'l' => 28, 'xl' => 32];
+
     public const LABEL_MAX = 60;
     public const LABEL_COLOR_DEFAULT = 'forest';
 
@@ -174,12 +209,15 @@ final class StepStyle
     public const LINE_DEFAULT = 'forest';
 
     /**
-     * @return array{shape:string,badge:string,line:string,marker:string,axis:string,start:string,dot:string,label:string,edge:string,fit:string,justify:string,width:int,half:int,layout:string,pos:string,reverse:bool}
+     * @return array{shape:string,badge:string,line:string,marker:string,axis:string,start:string,dot:string,dot_style:string,label:string,num_sized:bool,edge:string,fit:string,justify:string,width:int,half:int,layout:string,pos:string,reverse:bool}
      *   layout = vertical | horizontal-top | horizontal-bottom (dipakai renderer); pos = left | top | bottom | center; axis = side | center (turunan pos);
      *   reverse = urutan langkah dibalik. badge = kelas lingkaran angka (tanpa ukuran/posisi); line = kelas potongan garis; dot = kelas titik ('' bila bentuk Kosong);
-     *   label = kelas teks label mode titik
+     *   label = kelas teks label mode titik (rilis 141: memuat font dan ukuran label); dot_style = style margin-atas titik ('' bila ukuran label M, jadi
+     *   keluaran lama tidak berubah); num_sized = ukuran angka dipilih eksplisit (renderer tidak memakai huruf 10px untuk label panjang)
+     *
+     * @param ?array<int,string> $fonts nama kelas font yang boleh (mis. array_keys(config('cms.fonts'))); null = pola font-[a-z0-9-]+ saja
      */
-    public static function resolve(array $d): array
+    public static function resolve(array $d, ?array $fonts = null): array
     {
         $shape = self::str($d['node_shape'] ?? null);
         $shape = isset(self::SHAPE_CLASS[$shape]) ? $shape : self::SHAPE_DEFAULT;
@@ -206,6 +244,12 @@ final class StepStyle
             $textClass = $text !== null ? 'text-' . $text : ($explicit === '' ? Palette::autoText($bgClass) : self::TEXT_DEFAULT);
             $badge = $bgClass . ' ' . $textClass . ' ' . self::SHAPE_CLASS[$shape] . ' shadow-sm';
         }
+
+        // ---- rilis 141: font dan ukuran angka (mode Angka). Bawaan = tanpa kelas tambahan, keluaran lama tidak berubah.
+        $numFont = self::fontClass($d['num_font'] ?? null, $fonts);
+        $numSizeKey = self::pickKey($d['num_size'] ?? null, self::TEXT_SIZES, self::TEXT_SIZE_DEFAULT);
+        $numSize = self::NUM_SIZE_CLASS[$numSizeKey];
+        $badge = trim($badge . ($numFont !== '' ? ' ' . $numFont : '') . ($numSize !== '' ? ' ' . $numSize : ''));
 
         // ---- garis
         $lineRaw = self::str($d['line_color'] ?? null);
@@ -240,7 +284,15 @@ final class StepStyle
         $dotRound = $shape === 'rounded' ? self::DOT_ROUNDED[$dotSize] : self::SHAPE_CLASS[$shape];
         $dot = $shape === 'none' ? '' : $bgClass . ' ' . $dotRound . ' ' . self::DOT_CLASS[$dotSize];
         $labelInk = self::color(self::first($d['label_color'] ?? null), 'text-', true) ?? self::LABEL_COLOR_DEFAULT;
-        $label = 'text-base leading-6 font-bold text-' . $labelInk;
+        // rilis 141: font dan ukuran label (terpisah dari angka). Ukuran M + tanpa font = kelas lama persis.
+        $labelFont = self::fontClass($d['label_font'] ?? null, $fonts);
+        $labelSizeKey = self::pickKey($d['label_size'] ?? null, self::TEXT_SIZES, self::TEXT_SIZE_DEFAULT);
+        $label = ($labelFont !== '' ? $labelFont . ' ' : '') . self::LABEL_SIZE_CLASS[$labelSizeKey] . ' font-bold text-' . $labelInk;
+        // titik sejajar tengah baris pertama label: (tinggi baris - garis tengah titik) / 2; ukuran M sudah ditangani kelas mt-* titik
+        $dotStyle = '';
+        if ($labelSizeKey !== self::TEXT_SIZE_DEFAULT && $shape !== 'none') {
+            $dotStyle = 'margin-top: ' . max(0, intdiv(self::LABEL_LINE[$labelSizeKey] - self::DOT_PX[$dotSize], 2)) . 'px';
+        }
 
         $edge = self::pickKey($d['start_edge'] ?? null, self::EDGES, self::EDGE_DEFAULT);
         $fit = self::pickKey($d['fit'] ?? null, self::FITS, self::FIT_DEFAULT);
@@ -250,7 +302,7 @@ final class StepStyle
         $half = $marker === 'dot' ? ($shape === 'none' ? 0 : (int) (self::DOT_PX[$dotSize] / 2)) : 20;
 
         return ['shape' => $shape, 'badge' => $badge, 'line' => 'bg-' . $line . ' ' . $opacity,
-            'marker' => $marker, 'axis' => $axis, 'start' => $start, 'dot' => $dot, 'label' => $label,
+            'marker' => $marker, 'axis' => $axis, 'start' => $start, 'dot' => $dot, 'dot_style' => $dotStyle, 'label' => $label, 'num_sized' => $numSize !== '',
             'edge' => $edge, 'fit' => $fit, 'justify' => $justify, 'width' => self::WIDTH_PX[$width], 'half' => $half,
             'layout' => $layout, 'pos' => $pos, 'reverse' => $reverse];
     }
@@ -283,6 +335,17 @@ final class StepStyle
         }
 
         return '';
+    }
+
+    /** Kelas font yang aman: font-nama (huruf kecil, angka, strip), dan bila $fonts diberikan harus ada di daftar itu; selain itu ''. */
+    private static function fontClass(mixed $v, ?array $fonts): string
+    {
+        $c = self::str($v);
+        if ($c === '' || preg_match('/^font-[a-z0-9-]{1,40}$/D', $c) !== 1) {
+            return '';
+        }
+
+        return $fonts === null || in_array($c, $fonts, true) ? $c : '';
     }
 
     /** @param array<string,string> $options */

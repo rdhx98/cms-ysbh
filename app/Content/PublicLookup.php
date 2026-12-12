@@ -363,11 +363,12 @@ final class PublicLookup
     }
 
     /** Baris berstatus $status yang slug-nya $slug di SALAH SATU bahasa $locales (paling banyak 5, id naik). @return iterable<object> */
-    private static function rowsWithSlug(string $model, string $status, string $slug, array $locales): iterable
+    private static function rowsWithSlug(string $model, string $status, string $slug, array $locales, bool $anyStatus = false): iterable
     {
         $expression = JsonSql::locale((new $model())->getConnection()->getDriverName(), 'slug') . ' = ?';
 
-        return self::visible($model::query(), $status)
+        // Rilis 143: $anyStatus = true mengabaikan status (untuk menyusun ALAMAT tautan menu; kelayakan tampil tetap diputuskan halaman tujuan)
+        return ($anyStatus ? $model::query() : self::visible($model::query(), $status))
             ->where(function ($where) use ($locales, $expression, $slug) {
                 foreach ($locales as $candidate) {
                     $where->orWhereRaw($expression, [JsonSql::path($candidate), $slug]);
@@ -416,10 +417,15 @@ final class PublicLookup
      * Padanan sebuah slug pada bahasa $locale: untuk tautan menu (kolom `url`, satu teks untuk semua bahasa) dan tautan internal://.
      * Slug dicari di SEMUA bahasa; hasilnya slug halaman itu di $locale, atau (belum diterjemahkan) di bahasa lain yang ada, bahasa bawaan dulu.
      * Diingat per permintaan. @param 'page'|'article' $kind  @return array{locale:string,slug:string}|null  null = tidak ada / tidak online
+     *
+     * Rilis 143, $anyStatus: tautan menu bersifat BAHASA-SADAR walau halamannya offline. Tanpa ini, halaman offline "tidak ditemukan", NavLinks
+     * memulangkan alamat persis seperti yang diketik di menu (mis. "/transparency"), dan pembaca bahasa Indonesia terlempar ke jalur bahasa Inggris.
+     * Dengan ini alamatnya tetap "/id/transparansi" (404 selama offline, tetapi dalam bahasa pembaca). Dipakai HANYA untuk menyusun alamat menu;
+     * tautan internal:// dan sakelar bahasa tetap memakai pencarian berstatus.
      */
-    public static function sibling(string $kind, string $slug, string $locale, array $locales, ?string $default = null): ?array
+    public static function sibling(string $kind, string $slug, string $locale, array $locales, ?string $default = null, bool $anyStatus = false): ?array
     {
-        $key = "$kind|$slug|$locale";
+        $key = "$kind|$slug|$locale|" . ($anyStatus ? 'any' : 'visible');
         if (array_key_exists($key, self::$siblings)) {
             return self::$siblings[$key];
         }
@@ -429,7 +435,7 @@ final class PublicLookup
         if (strlen($slug) <= 190 && Slug::isValid($slug)) {
             $all = array_values(array_unique(array_merge([$locale], $locales)));
             $row = null;
-            foreach (self::rowsWithSlug($model, $status, $slug, $all) as $candidate) {
+            foreach (self::rowsWithSlug($model, $status, $slug, $all, $anyStatus) as $candidate) {
                 $row ??= $candidate;
                 if (Names::exact($candidate->getRawOriginal('slug'), $locale) === $slug) {
                     $row = $candidate;   // cocok di bahasa yang diminta: paling tepat

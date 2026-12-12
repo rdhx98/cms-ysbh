@@ -3,6 +3,7 @@
   (FileInfo::lookup); url dalam data tidak pernah dipakai. Data dibersihkan lagi di sini (DownloadsBlock::sanitize).
   Butir tanpa judul atau tanpa berkas (belum dipilih / sudah dihapus) tidak tampil di situs; di kanvas ($canvasMode) tampil sebagai butir
   belum lengkap (pudar, tepi putus-putus). Ukuran dan jenis berkas otomatis dari Media. Prop `files` hanya untuk pengujian.
+  Rilis 137: bila `soon_show` menyala, butir berjudul tanpa berkas tampil sebagai "Segera hadir" (bukan tautan) di situs dan kanvas.
 --}}
 @props([
   'block' => [],
@@ -39,6 +40,21 @@
             $meta = implode(' · ', array_filter([$item['year'], $item['type'], $item['size']], fn ($v) => $v !== null && $v !== ''));
           @endphp
           <li class="{{ $layout === 'cards' ? 'h-full' : '' }}">
+            @if ($item['soon'])
+              <div data-downloads-soon class="{{ DownloadsStyle::soonRow($layout) }}">
+                <span class="{{ DownloadsStyle::soonBadge() }}">—</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold text-gray-700 {{ $layout === 'cards' ? '' : 'truncate' }}">{{ $item['title'] }}</span>
+                  @if ($clean['show_meta'] && $item['year'] !== null)
+                    <span class="mt-0.5 block text-xs text-gray-500">{{ $item['year'] }}</span>
+                  @endif
+                </span>
+                <span class="{{ DownloadsStyle::soonPill() }}">
+                  <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
+                  {{ $item['soon_label'] }}
+                </span>
+              </div>
+            @else
             <a
               @if ($item['url'] !== null) href="{{ $item['url'] }}" @if ($clean['new_tab']) target="_blank" rel="noopener noreferrer" @endif @endif
               @if ($item['incomplete']) title="{{ $item['note'] }} Tidak tampil di situs." @endif
@@ -54,6 +70,7 @@
               <svg class="{{ DownloadsStyle::icon($color) }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 10l5 5 5-5M5 21h14" /></svg>
               <span class="sr-only">{{ $download }}</span>
             </a>
+            @endif
           </li>
         @endforeach
       </ul>

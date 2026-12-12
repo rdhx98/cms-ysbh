@@ -1,6 +1,6 @@
 {{--
   <x-editor.glyphs> — deretan tombol berhuruf (rilis 69), mis. "AA aa Aa" untuk huruf besar/kecil dan "I U S" untuk miring/garis bawah/coret.
-  options : [{value, glyph | icon, title, class?}]  (glyph = teks pendek; class = kelas tampilan huruf; icon = salah satu: align-left, align-center, align-right, align-justify; rilis 72)
+  options : [{value, glyph | icon, title, class?}]  (glyph = teks pendek; class = kelas tampilan huruf; icon = salah satu: align-left, align-center, align-right, align-justify; rilis 72; rilis 137: col-top|middle|bottom|stretch, content-left|center|right|stretch)
   mode    : one  = satu nilai; klik tombol yang sedang aktif mengembalikan ke `default` (menghapus pilihan)
             many = nilai berupa larik; tiap tombol menyala/mati sendiri
   default : nilai "tidak ada pilihan" (mode one: mis. normal-case; mode many: larik kosong)
@@ -15,6 +15,15 @@
     'align-center' => 'M4 6h16M7 12h10M5 18h14',
     'align-right' => 'M4 6h16M10 12h10M6 18h14',
     'align-justify' => 'M4 6h16M4 12h16M4 18h16',
+    // Rilis 137: posisi vertikal kolom (garis = tepi kartu, kotak = kolom) dan rata horizontal isi (garis = tepi kolom, batang = isi)
+    'col-top' => 'M4 4h16M9 8h6v9H9z',
+    'col-middle' => 'M4 12h16M9 7h6v10H9z',
+    'col-bottom' => 'M4 20h16M9 7h6v9H9z',
+    'col-stretch' => 'M4 4h16M4 20h16M9 7h6v10H9z',
+    'content-left' => 'M4 4v16M8 7h10v4H8zM8 14h6v4H8z',
+    'content-center' => 'M12 4v16M7 7h10v4H7zM9 14h6v4H9z',
+    'content-right' => 'M20 4v16M6 7h10v4H6zM10 14h6v4h-6z',
+    'content-stretch' => 'M4 4v16M20 4v16M7 7h10v4H7zM7 14h10v4H7z',
   ];
   $isLive = $live ?? ! config('cms.editor.defer_style_sync', false);
   $many = $mode === 'many';
@@ -30,6 +39,7 @@
       <button
         type="button"
         title="{{ $o['title'] ?? ($o['glyph'] ?? '') }}"
+        aria-label="{{ $o['title'] ?? ($o['glyph'] ?? '') }}"
         @if ($many)
           x-on:click="flip(@js($o['value']))"
           x-bind:aria-pressed="has(@js($o['value']))"

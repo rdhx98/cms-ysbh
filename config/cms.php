@@ -257,7 +257,11 @@ return [
     ],
     "lucidebak" => ["activity"],
     "lucide" => [
+        "apple",
         "activity",
+        "avocado",
+        "broccoli",
+        "carrot",
         "circle",
         "crosshair",
         "calendar-range",

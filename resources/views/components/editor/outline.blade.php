@@ -29,6 +29,8 @@
 @props(['content' => [], 'order' => []])
 
 @php
+  // Rilis 143: nomor kontainer (Kolom #3) menurut urutan dokumen, dihitung SEKALI dan diteruskan ke tiap baris
+  $numbers = \App\Editor\ContainerNumbers::map($content, $order);
   // jenis daftar -> jenis blok yang boleh ada di dalamnya
   $lists = ['root' => \App\Editor\BlockPalette::rootTypes()];
   foreach (\App\Editor\BlockPalette::CONTAINERS as $container) {
@@ -150,7 +152,7 @@
         @foreach ($section['items'] as $i => $id)
           @if ($i === $head)
             {{-- kepala seksi (Pemisah Seksi) --}}
-            <x-editor.outline-node :id="$id" :content="$content" :index="$i" :count="count($order)" :prev="$order[$i - 1] ?? null" :tint="$section['tint']" :section="$meta" />
+            <x-editor.outline-node :numbers="$numbers" :id="$id" :content="$content" :index="$i" :count="count($order)" :prev="$order[$i - 1] ?? null" :tint="$section['tint']" :section="$meta" />
           @break
           @endif
         @endforeach
@@ -159,7 +161,7 @@
           <div class="ol-kids" data-outline-section-kids x-show="! folded[@js($section['divider'])]">
             @foreach ($section['items'] as $i => $id)
               @continue ($i === $head)
-              <x-editor.outline-node :id="$id" :content="$content" :index="$i" :count="count($order)" :prev="$order[$i - 1] ?? null" />
+              <x-editor.outline-node :numbers="$numbers" :id="$id" :content="$content" :index="$i" :count="count($order)" :prev="$order[$i - 1] ?? null" />
             @endforeach
           </div>
         @endif
@@ -180,7 +182,7 @@
         </div>
         <div class="ol-kids" data-outline-section-kids x-show="! folded.head">
           @foreach ($section['items'] as $i => $id)
-            <x-editor.outline-node :id="$id" :content="$content" :index="$i" :count="count($order)" :prev="$order[$i - 1] ?? null" :head="true" />
+            <x-editor.outline-node :numbers="$numbers" :id="$id" :content="$content" :index="$i" :count="count($order)" :prev="$order[$i - 1] ?? null" :head="true" />
           @endforeach
         </div>
       @endif

@@ -16,6 +16,8 @@ final class DownloadsBlock implements BlockModule
 {
     public const MAX_ITEMS = 60;
 
+    public const SOON_LABEL_MAX = 40;
+
     private const FILE_DEFAULT = ['media_id' => null, 'url' => ''];
 
     private const ITEM_DEFAULTS = ['id' => '@id', 'title' => '@locales', 'year' => '', 'category' => '@locales', 'file' => self::FILE_DEFAULT];
@@ -33,7 +35,7 @@ final class DownloadsBlock implements BlockModule
                 Field::media('file', 'Pilih berkas dari File Manager', ''),
             ], self::ITEM_DEFAULTS, self::MAX_ITEMS, 'berkas'),
             Field::segmented('data.layout', 'Tampilan', ['list' => 'Daftar', 'cards' => 'Kartu'], 'list'),
-            Field::segmented('data.group_by', 'Kelompokkan', ['none' => 'Tidak', 'year' => 'Tahun', 'category' => 'Kategori'], 'none'),
+            Field::segmented('data.group_by', 'Kelompokkan', ['none' => 'Tidak', 'year' => 'Tahun', 'category' => 'Kategori', 'status' => 'Status'], 'none'),
             Field::segmented('data.sort', 'Urutan', ['manual' => 'Manual', 'year_desc' => 'Tahun terbaru', 'title_asc' => 'Judul A–Z'], 'manual'),
             Field::segmented('data.color', 'Warna aksen', [
                 $dot('foresty', 'Foresty', 'bg-foresty'),
@@ -43,6 +45,9 @@ final class DownloadsBlock implements BlockModule
             ], 'foresty'),
             Field::toggle('data.show_meta', 'Tampilkan tahun, jenis, dan ukuran berkas'),
             Field::toggle('data.new_tab', 'Buka di tab baru'),
+            // Rilis 137: berkas belum dilampirkan = "Segera hadir" (bawaan mati: perilaku lama, butir itu disembunyikan di situs)
+            Field::toggle('data.soon_show', 'Tampilkan berkas yang belum dilampirkan sebagai "Segera hadir"', null, false),
+            Field::i18n('data.soon_label', 'Teks status (opsional, bawaan "Segera hadir")', false, 3, ['data.soon_show', true], self::SOON_LABEL_MAX),
         ], defaults: [
             'layout' => 'list',
             'group_by' => 'none',
@@ -50,6 +55,8 @@ final class DownloadsBlock implements BlockModule
             'color' => 'foresty',
             'show_meta' => true,
             'new_tab' => true,
+            'soon_show' => false,
+            'soon_label' => '@locales',
             'items' => [self::ITEM_DEFAULTS],
         ]);
     }
@@ -83,11 +90,13 @@ final class DownloadsBlock implements BlockModule
 
         return [
             'layout' => DownloadsStyle::layout($data['layout'] ?? null),
-            'group_by' => in_array($data['group_by'] ?? null, ['none', 'year', 'category'], true) ? $data['group_by'] : 'none',
+            'group_by' => in_array($data['group_by'] ?? null, ['none', 'year', 'category', 'status'], true) ? $data['group_by'] : 'none',
             'sort' => in_array($data['sort'] ?? null, ['manual', 'year_desc', 'title_asc'], true) ? $data['sort'] : 'manual',
             'color' => DownloadsStyle::color($data['color'] ?? null),
             'show_meta' => (bool) ($data['show_meta'] ?? true),
             'new_tab' => (bool) ($data['new_tab'] ?? true),
+            'soon_show' => (bool) ($data['soon_show'] ?? false),
+            'soon_label' => BlockSanitizer::singleLines($data['soon_label'] ?? [], $locales, self::SOON_LABEL_MAX),
             'items' => $items,
         ];
     }

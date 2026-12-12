@@ -272,11 +272,15 @@ final class RichText
         if ($v === '' || strlen($v) > 2000 || str_contains($v, '\\')) {
             return null;
         }
-        if (preg_match('~^internal://(page|article)/([a-z0-9]+(?:-[a-z0-9]+)*)$~D', $v, $m)) {
+        // Rilis 137: anchor lintas halaman "internal://page/{slug}#nama-bagian" (anchor dipasang pada alamat hasil, bahasa pembaca)
+        if (preg_match('~^internal://(page|article)/([a-z0-9]+(?:-[a-z0-9]+)*)(?:#([A-Za-z0-9][A-Za-z0-9_-]{0,79}))?$~D', $v, $m)) {
             if ($internal === null || $allowSchemes === false) {
                 return null;
             }
             $u = $internal($m[1], $m[2]);
+            if (is_string($u) && $u !== '' && isset($m[3]) && $m[3] !== '' && ! str_contains($u, '#')) {
+                $u .= '#' . $m[3];
+            }
 
             return is_string($u) && $u !== '' && self::url($u, null) !== null ? $u : null;
         }

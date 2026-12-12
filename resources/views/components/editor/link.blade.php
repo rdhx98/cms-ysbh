@@ -53,6 +53,20 @@
       </template>
       <p x-show="! results.length && ! searching" class="px-3 py-2 text-xs text-gray-400">Tidak ada yang cocok.</p>
     </div>
+    {{-- Rilis 137: anchor lintas halaman --}}
+    <input
+      x-show="refId"
+      x-cloak
+      type="text"
+      x-bind:value="crossAnchor"
+      x-on:input="typeCrossAnchor($event.target.value)"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="Bagian di halaman tujuan (opsional), mis. kontak"
+      aria-label="Anchor di halaman tujuan"
+      data-cross-anchor
+      class="{{ $input }}"
+    />
     <p x-show="refId" x-cloak class="text-[10px] leading-relaxed text-gray-400">Tombol hanya tampil bila tujuannya sudah <span class="font-semibold">online / terbit</span>.</p>
   </div>
 

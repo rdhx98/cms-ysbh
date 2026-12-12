@@ -105,16 +105,21 @@ final class CardPanel
             Field::segmented('width', 'Lebar Relatif', array_map(fn ($w) => ['value' => $w, 'label' => $w === 'auto' ? 'Auto' : (string) $w], self::WIDTHS), 1),
             // Rilis 131: posisi VERTIKAL kolom (self-*, kosong = ikuti "Rata Vertikal Kolom" kartu) dipisah dari rata HORIZONTAL isi.
             // `align` lama (items-start/center/end/stretch pada pembungkus flex-col) sejak dulu mengatur isi secara horizontal; kuncinya tidak berubah, jadi data lama utuh.
-            Field::segmented('valign', 'Posisi Vertikal Kolom', array_merge(
-                [['value' => '', 'label' => 'Ikuti Kartu']],
-                array_map(fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys(\App\Content\Blocks\LayoutStyle::COLUMN_VALIGN), array_values(\App\Content\Blocks\LayoutStyle::COLUMN_VALIGN)),
-            ), ''),
-            Field::segmented('align', 'Rata Horizontal Isi', [
-                ['value' => 'items-start', 'label' => 'Kiri'],
-                ['value' => 'items-center', 'label' => 'Tengah'],
-                ['value' => 'items-end', 'label' => 'Kanan'],
-                ['value' => 'items-stretch', 'label' => 'Selebar Kolom'],
-            ], 'items-start'),
+            // Rilis 137: kedua kontrol berupa tombol ikon dengan tooltip (title), bukan tombol teks, supaya panel kolom tidak penuh.
+            // Nilai tersimpan TIDAK berubah. "Auto" = Ikuti Kartu (nilai kosong); klik tombol yang menyala kembali ke bawaan.
+            Field::glyphs('valign', 'Posisi Vertikal Kolom', [
+                ['value' => '', 'glyph' => 'Auto', 'title' => 'Ikuti Kartu'],
+                ['value' => 'self-start', 'icon' => 'col-top', 'title' => 'Atas'],
+                ['value' => 'self-center', 'icon' => 'col-middle', 'title' => 'Tengah'],
+                ['value' => 'self-end', 'icon' => 'col-bottom', 'title' => 'Bawah'],
+                ['value' => 'self-stretch', 'icon' => 'col-stretch', 'title' => 'Sama Tinggi'],
+            ], 'one', ''),
+            Field::glyphs('align', 'Rata Horizontal Isi', [
+                ['value' => 'items-start', 'icon' => 'content-left', 'title' => 'Kiri'],
+                ['value' => 'items-center', 'icon' => 'content-center', 'title' => 'Tengah'],
+                ['value' => 'items-end', 'icon' => 'content-right', 'title' => 'Kanan'],
+                ['value' => 'items-stretch', 'icon' => 'content-stretch', 'title' => 'Selebar Kolom'],
+            ], 'one', 'items-start'),
         ];
     }
 

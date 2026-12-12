@@ -40,7 +40,7 @@
 <div
   class="contents"
   @if ($whenExpr)
-    x-data="wireField(null, {!! $whenRelJs !!}, null, false)"
+    x-data="wireField(null, {!! $whenRelJs !!}, {{ \Illuminate\Support\Js::from($x['when_default'] ?? null) }}, false)"
     x-show="{{ $whenExpr }}"
     x-cloak
   @endif
@@ -70,12 +70,16 @@
       <x-editor.toggle :rel="$key" :rel-expr="$relExpr" :label="$field->label" :default="(bool) $field->default" :live="$x['live'] ?? null" />
       @break
 
+    @case('togglemedia')
+      <x-editor.toggle-media :rel="$key" :rel-expr="$relExpr" :media-rel="$x['media'] ?? ''" :media-rel-expr="\App\Editor\Rel::item($prefix, $x['media'] ?? '')" :label="$field->label" :default="(bool) $field->default" :accept="$x['accept'] ?? 'image'" :button="$x['button'] ?? 'Pilih berkas dari File Manager'" class="w-full" />
+      @break
+
     @case('column-shares')
       <x-editor.column-shares class="w-full" />
       @break
 
     @case('i18n')
-      <x-editor.i18n :rel="$key" :rel-expr="$relExpr" :label="$field->label" :locales="$locales" :multi="$x['multi'] ?? false" :rows="$x['rows'] ?? 3" class="w-full" />
+      <x-editor.i18n :rel="$key" :rel-expr="$relExpr" :label="$field->label" :locales="$locales" :multi="$x['multi'] ?? false" :rows="$x['rows'] ?? 3" :maxlength="$x['max'] ?? null" :counter="$x['max'] ?? null" class="w-full" />
       @break
 
     @case('rich')

@@ -16,12 +16,17 @@ use App\Editor\Field;
  * pengaturan + pilihan id (label di pilihan hanya tampilan inspektur). Tampilan publik: blocks/render/latest-articles-builder.blade.php.
  * Blok lama (tanpa kolom baru) tampil persis seperti sebelumnya: semua artikel, tanpa unggulan, jumlah tetap, kolom.
  *
+ * Rilis 136, KEADAAN KOSONG: ilustrasi pilihan dari File Manager (data.empty_image {media_id, url, alt_text}) + judul dan keterangan per bahasa
+ * (data.empty_title, data.empty_text) tampil ketika blok utama tidak punya satu pun artikel, dan dulu tidak dirender sama sekali di situs.
+ * Tanpa ilustrasi terpilih, atau dengan sakelar data.empty_show mati, perilakunya persis seperti sebelumnya.
+ *
  * definition() TIDAK boleh menjalankan kueri basis data (dipanggil juga di landing lewat Modules); pencarian kategori/artikel di inspektur
  * dilakukan aksi server searchLinkTargets (trait SearchesLinkTargets di aplikasi CMS).
  */
 final class LatestArticlesBlock implements BlockModule
 {
     private const LINK_DEFAULT = ['kind' => 'url', 'ref' => '', 'ref_label' => '', 'media_id' => null, 'url' => '', 'new_tab' => false];
+    private const EMPTY_IMAGE_DEFAULT = ['media_id' => null, 'url' => '', 'alt_text' => ''];
 
     public static function definition(): BlockType
     {
@@ -46,6 +51,11 @@ final class LatestArticlesBlock implements BlockModule
             Field::toggle('data.show_excerpt', 'Tampilkan ringkasan'),
             Field::i18n('data.all_label', 'Teks tautan "lihat semua" (opsional)'),
             Field::link('data.all_link', 'Tujuan "lihat semua" (mis. halaman daftar artikel)'),
+            // Rilis 136: keadaan kosong. Rilis 138: sakelar + tombol File Manager dalam SATU baris (sakelar mati = tombol mati) dan, untuk blok lama yang belum
+            // punya kunci empty_show, judul/keterangan memakai nilai bawaan yang sama dengan sakelar (menyala), jadi tidak lagi tersembunyi.
+            Field::toggleMedia('data.empty_show', 'Ilustrasi saat belum ada artikel', 'data.empty_image', 'image', true, 'Pilih ilustrasi dari File Manager'),
+            Field::i18n('data.empty_title', 'Judul saat belum ada artikel (opsional)', false, 3, ['data.empty_show', true])->whenDefault(true),
+            Field::i18n('data.empty_text', 'Keterangan saat belum ada artikel (opsional)', true, 3, ['data.empty_show', true])->whenDefault(true),
         ], defaults: [
             'title' => '@locales',
             'source' => 'all',
@@ -64,6 +74,10 @@ final class LatestArticlesBlock implements BlockModule
             'show_excerpt' => true,
             'all_label' => '@locales',
             'all_link' => self::LINK_DEFAULT,
+            'empty_show' => true,
+            'empty_image' => self::EMPTY_IMAGE_DEFAULT,
+            'empty_title' => '@locales',
+            'empty_text' => '@locales',
         ]);
     }
 
@@ -93,6 +107,27 @@ final class LatestArticlesBlock implements BlockModule
             'all_label' => BlockSanitizer::singleLines($data['all_label'] ?? [], $locales, 60),
             // tautan dibersihkan dengan aturan yang SAMA dengan tombol
             'all_link' => BlockSanitizer::buttonBuilder(['buttons' => [['link' => is_array($data['all_link'] ?? null) ? $data['all_link'] : []]]], $locales)['buttons'][0]['link'],
+            'empty_show' => (bool) ($data['empty_show'] ?? true),
+            'empty_image' => self::emptyImage($data['empty_image'] ?? null),
+            'empty_title' => BlockSanitizer::singleLines($data['empty_title'] ?? [], $locales, 120),
+            'empty_text' => BlockSanitizer::multiLines($data['empty_text'] ?? [], $locales, 300),
         ];
+    }
+
+    /**
+     * Ilustrasi keadaan kosong: HANYA id media yang bilangan bulat positif yang berarti. Alamat dalam data cuma untuk tampilan nama di inspektur
+     * (halaman publik memakai alamat dari model Media lewat id, bukan dari sini); tanpa id, alamat dan teks alternatif dikosongkan.
+     */
+    public static function emptyImage(mixed $value): array
+    {
+        $img = is_array($value) ? $value : [];
+        $id = $img['media_id'] ?? null;
+        $id = (is_int($id) || (is_string($id) && ctype_digit($id))) && (int) $id > 0 ? (int) $id : null;
+        if ($id === null) {
+            return self::EMPTY_IMAGE_DEFAULT;
+        }
+        $line = fn (mixed $v, int $max): string => mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', is_scalar($v) ? (string) $v : '') ?? ''), 0, $max);
+
+        return ['media_id' => $id, 'url' => $line($img['url'] ?? '', 255), 'alt_text' => $line($img['alt_text'] ?? '', 255)];
     }
 }

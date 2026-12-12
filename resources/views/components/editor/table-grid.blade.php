@@ -22,6 +22,17 @@
   $input = 'block w-full rounded border-gray-300 px-1.5 py-1 text-xs shadow-none focus:border-foresty focus:ring-1 focus:ring-foresty';
 @endphp
 
+{{-- Rilis 138: di jendela Perluas kisi mengisi lebar jendela dan hurufnya sedikit lebih besar --}}
+<style>
+  .table-expanded table {
+    width: 100%;
+    font-size: 13px;
+  }
+  .table-expanded [data-cell] {
+    font-size: 13px;
+  }
+</style>
+
 <div
   x-data="tablePanel(@js(array_values($locales)))"
   {{ $attributes->class('flex flex-col gap-2') }}
@@ -31,7 +42,19 @@
     <span class="text-xxs font-bold text-gray-700 uppercase">
       Isi tabel <span class="font-semibold text-gray-400" x-text="'(' + columns.length + ' kolom, ' + rows.length + ' baris)'"></span>
     </span>
-    <div class="inline-flex shrink-0 rounded-md bg-gray-100 p-0.5" role="group" aria-label="Bahasa yang disunting">
+    <button
+      type="button"
+      x-show="! expanded"
+      x-on:click="expand($event)"
+      aria-haspopup="dialog"
+      title="Perluas kisi tabel"
+      class="ml-auto inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-gray-500 hover:bg-gray-100 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:outline-none"
+      data-table-expand
+    >
+      <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+      Perluas
+    </button>
+    <div x-show="! expanded" class="inline-flex shrink-0 rounded-md bg-gray-100 p-0.5" role="group" aria-label="Bahasa yang disunting">
       <template x-for="l in locales" x-bind:key="l">
         <button
           type="button"
@@ -54,16 +77,25 @@
           <th class="w-12 min-w-12 px-1 py-1 text-left text-[10px] font-semibold text-gray-400">#</th>
           <template x-for="(col, ci) in columns" x-bind:key="ci">
             <th class="min-w-32 border-l border-gray-200 p-1 align-top font-normal" data-col>
-              <input
-                type="text"
-                maxlength="120"
-                x-bind:value="head(ci)"
-                x-on:input="typeHead(ci, $event.target.value)"
-                x-bind:placeholder="'Kolom ' + (ci + 1)"
-                x-bind:aria-label="'Judul kolom ' + (ci + 1)"
-                class="{{ $input }} font-bold"
-                data-head
-              />
+              {{-- Rilis 140: satu isian per bahasa yang tampil (panel: satu; jendela Perluas "Ganda": semua, berdampingan) --}}
+              <div class="flex gap-1">
+                <template x-for="l in editLangs" x-bind:key="l">
+                  <div class="min-w-0 flex-1" x-bind:style="editLangs.length > 1 ? 'min-width:8rem' : ''">
+                    <span x-show="editLangs.length > 1" class="mb-0.5 block text-[9px] font-bold text-gray-400 uppercase" x-text="l"></span>
+                    <input
+                      type="text"
+                      maxlength="120"
+                      x-bind:value="head(ci, l)"
+                      x-on:input="typeHead(ci, $event.target.value, l)"
+                      x-bind:placeholder="'Kolom ' + (ci + 1)"
+                      x-bind:aria-label="'Judul kolom ' + (ci + 1) + ' (' + l.toUpperCase() + ')'"
+                      class="{{ $input }} font-bold"
+                      data-head
+                      x-bind:data-head-lang="l"
+                    />
+                  </div>
+                </template>
+              </div>
               <div class="mt-1 flex items-center gap-0.5">
                 <button type="button" title="Geser ke kiri" class="{{ $btn }}" x-bind:disabled="ci === 0" x-on:click="moveColumn(ci, -1)" data-col-left>{!! $left !!}</button>
                 <button type="button" title="Geser ke kanan" class="{{ $btn }}" x-bind:disabled="ci === columns.length - 1" x-on:click="moveColumn(ci, 1)" data-col-right>{!! $right !!}</button>
@@ -98,17 +130,25 @@
             </td>
             <template x-for="(col, ci) in columns" x-bind:key="ci">
               <td class="border-l border-gray-200 p-1 align-top">
-                <textarea
-                  rows="1"
-                  maxlength="600"
-                  x-bind:value="cell(ri, ci)"
-                  x-on:input="typeCell(ri, ci, $event.target.value)"
-                  x-on:paste="pasteCell($event, ri, ci)"
-                  x-bind:aria-label="'Baris ' + (ri + 1) + ', kolom ' + (ci + 1)"
-                  class="{{ $input }} field-sizing-content min-h-7 resize-none"
-                  x-bind:class="alignOf(ci) === 'center' ? 'text-center' : (alignOf(ci) === 'right' ? 'text-right' : '')"
-                  data-cell
-                ></textarea>
+                <div class="flex gap-1">
+                  <template x-for="l in editLangs" x-bind:key="l">
+                    <div class="min-w-0 flex-1" x-bind:style="editLangs.length > 1 ? 'min-width:8rem' : ''">
+                      <span x-show="editLangs.length > 1" class="mb-0.5 block text-[9px] font-bold text-gray-400 uppercase" x-text="l"></span>
+                      <textarea
+                        rows="1"
+                        maxlength="600"
+                        x-bind:value="cell(ri, ci, l)"
+                        x-on:input="typeCell(ri, ci, $event.target.value, l)"
+                        x-on:paste="pasteCell($event, ri, ci, l)"
+                        x-bind:aria-label="'Baris ' + (ri + 1) + ', kolom ' + (ci + 1) + ' (' + l.toUpperCase() + ')'"
+                        class="{{ $input }} field-sizing-content min-h-7 resize-none"
+                        x-bind:class="alignOf(ci) === 'center' ? 'text-center' : (alignOf(ci) === 'right' ? 'text-right' : '')"
+                        data-cell
+                        x-bind:data-cell-lang="l"
+                      ></textarea>
+                    </div>
+                  </template>
+                </div>
               </td>
             </template>
             <td class="border-l border-gray-200"></td>
@@ -129,7 +169,7 @@
   <div x-show="pasteOpen" x-cloak class="flex flex-col gap-1.5 rounded-lg border border-gray-200 bg-gray-50 p-2.5" data-import>
     <p class="text-[11px] leading-relaxed text-gray-500">
       Salin sel dari Excel atau Google Sheets, tempel di sini. Mengganti seluruh tabel (hanya bahasa
-      <b class="text-gray-700 uppercase" x-text="lang"></b> yang terisi). Tip: menempel beberapa sel langsung ke sebuah sel di kisi mengisi mulai dari sel itu.
+      <b class="text-gray-700 uppercase" x-text="importLang"></b> yang terisi). Tip: menempel beberapa sel langsung ke sebuah sel di kisi mengisi mulai dari sel itu.
     </p>
     <textarea x-model="pasteText" rows="4" class="{{ $input }} font-mono" placeholder="Tempel di sini…" data-import-text></textarea>
     <label class="flex items-center gap-1.5 text-[11px] text-gray-600">

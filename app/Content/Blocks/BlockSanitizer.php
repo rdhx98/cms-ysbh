@@ -11,6 +11,9 @@ use App\Content\Links\LinkResolver;
  */
 final class BlockSanitizer
 {
+    /** Rilis 137: batas teks tombol (per bahasa). Dipakai juga oleh kolom editor (maxlength + penghitung). */
+    public const BUTTON_LABEL_MAX = 320;
+
     /** @param array<string,array> $blocks id => blok */
     public static function clean(array $blocks, array $locales = ['id', 'en']): array
     {
@@ -176,7 +179,7 @@ final class BlockSanitizer
 
             $item = [
                 'id' => is_string($b['id'] ?? null) && preg_match('/^[A-Za-z0-9_-]{1,40}$/D', $b['id']) ? $b['id'] : 'itm_' . substr(bin2hex(random_bytes(5)), 0, 8),
-                'label' => self::locales($b['label'] ?? [], $locales, 60),
+                'label' => self::locales($b['label'] ?? [], $locales, self::BUTTON_LABEL_MAX), // rilis 137: 60 -> 320
                 'link' => self::link($kind, $link),
                 'variant' => in_array($b['variant'] ?? null, ButtonStyle::VARIANTS, true) ? $b['variant'] : 'solid',
                 'color' => in_array($b['color'] ?? null, ButtonStyle::COLORS, true) || ($b['color'] ?? null) === ButtonStyle::COLOR_CUSTOM ? $b['color'] : 'foresty',
@@ -234,6 +237,11 @@ final class BlockSanitizer
                 $id = LinkResolver::positiveInt($ref);
                 $out['ref'] = $id ?: '';
                 $out['ref_label'] = $id ? self::text($link['ref_label'] ?? '', 120) : '';
+                // Rilis 137: anchor lintas halaman; kunci ditulis HANYA bila ada dan sah (data lama tidak berubah)
+                $anchor = $id && is_string($link['anchor'] ?? null) ? LinkResolver::anchor($link['anchor']) : null;
+                if ($anchor !== null) {
+                    $out['anchor'] = $anchor;
+                }
                 break;
             case 'file':
                 $id = LinkResolver::positiveInt($link['media_id'] ?? null);

@@ -248,9 +248,13 @@ final class LinkResolver
         $kind = $link['kind'] ?? 'url';
         $ref = is_scalar($link['ref'] ?? null) ? trim((string) $link['ref']) : '';
 
+        // Rilis 137: anchor lintas halaman (hanya jenis halaman/artikel); tidak sah / kosong = tanpa anchor
+        $frag = in_array($kind, ['page', 'article'], true) && is_string($link['anchor'] ?? null) && ($a = self::anchor($link['anchor'])) !== null ? '#' . $a : '';
+        $withFrag = fn (?string $u): ?string => $u === null || $u === '' || $frag === '' || str_contains($u, '#') ? $u : $u . $frag;
+
         return match ($kind) {
-            'page' => ($id = self::positiveInt($ref)) ? ($this->page)($id, $locale) : null,
-            'article' => ($id = self::positiveInt($ref)) ? ($this->article)($id, $locale) : null,
+            'page' => ($id = self::positiveInt($ref)) ? $withFrag(($this->page)($id, $locale)) : null,
+            'article' => ($id = self::positiveInt($ref)) ? $withFrag(($this->article)($id, $locale)) : null,
             // berkas: HANYA media_id yang dipercaya (url yang dikirim browser diabaikan)
             'file' => ($id = self::positiveInt($link['media_id'] ?? null)) ? ($this->file)($id) : null,
             'url' => self::safeUrl($ref),

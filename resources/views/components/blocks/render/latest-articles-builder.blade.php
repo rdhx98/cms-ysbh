@@ -7,7 +7,9 @@
   Semua teks di-escape; sampul hanya dari nama berkas/ID media yang lolos pola ketat; tautan artikel dari templat konfigurasi cms.public.article.
   Gaya bento ditulis di <style> kecil bawaan blok (kelas ".ula-…", warna merek dengan nilai cadangan heksa), supaya tidak bergantung pada kelas Tailwind
   yang belum dikompilasi.
-  Gagal membaca basis data: blok tidak dirender (dilaporkan), halaman lain tetap tampil. Tanpa artikel: tidak dirender di situs; di kanvas tampil keterangan.
+  Gagal membaca basis data: blok tidak dirender (dilaporkan), halaman lain tetap tampil. Tanpa artikel: tidak dirender di situs; di kanvas tampil keterangan. Rilis 136: bila penulis memilih ilustrasi keadaan kosong (data.empty_image, sakelar
+  data.empty_show), blok utama tanpa artikel satu pun menampilkan ilustrasi + judul + keterangan itu, di situs dan di kanvas (juga saat saringan kategori tidak punya
+  artikel); jalur `feed` (Artikel terkait) dan saringan tag memakai tampilan lama. Alamat gambar selalu dari model Media lewat id.
   Prop `feed` memberi data sendiri (rows + categories): jalur KARTU SAJA, tanpa unggulan, chip, dan tombol halaman blok. Dipakai "Artikel terkait" di
   halaman artikel (rilis 54); dulu juga halaman daftar artikel lama (⚡articles-index, dihapus di rilis 52). `articleUrl`, `coverFile`, `mediaUrl`, `resolver`, `pageQuery` hanya untuk pengujian.
   $currentArticleId (bila dibagikan oleh halaman artikel) dikeluarkan dari semua bagian.
@@ -92,6 +94,14 @@
           $mediaIds[] = (int) $f;
       }
   }
+  // Rilis 136: ilustrasi keadaan kosong. Hanya dicari bila blok utama tidak punya artikel sama sekali; di kanvas, "belum ada kategori dipilih" tetap
+  // menampilkan petunjuk pengaturan, bukan ilustrasi.
+  $emptyId = (! $legacy && $clean['empty_show']) ? $clean['empty_image']['media_id'] : null;
+  if ($emptyId !== null && ! $found['featured'] && ! $found['rows'] && ! ($inCanvas && $found['noCategories'])) {
+      $mediaIds[] = $emptyId;
+  } else {
+      $emptyId = null;
+  }
   $mediaMap = ($mediaUrl === null && $mediaIds) ? FileInfo::lookup($mediaIds) : [];
 
   $articleUrl ??= fn (string $slug) => LinkResolver::address('article', $slug, $lang);
@@ -116,6 +126,20 @@
       return '';
   };
   $title = $pick($clean['title']);
+  // Rilis 137: keadaan kosong yang menyangkut kategori: (a) chip kategori aktif tanpa hasil (ada tautan kembali ke semua artikel), atau
+  // (b) sumber "Kategori tertentu" yang kategorinya belum punya artikel. Teks bawaan menyebut kategori; tag aktif memakai pesannya sendiri.
+  $catEmpty = ! $legacy && ! count($featuredCards) && ! count($cards) && $activeTag === null
+      && ($active !== null || ($clean['source'] === 'categories' && ! $found['noCategories']));
+  $emptyTitle = $pick($clean['empty_title']);
+  if ($emptyTitle === '') {
+      $emptyTitle = $catEmpty
+          ? ($lang === 'id' ? 'Belum ada artikel di kategori ini' : 'No articles in this category yet')
+          : ($lang === 'id' ? 'Belum ada artikel' : 'No articles yet');
+  }
+  $catClear = $lang === 'id' ? 'Lihat semua artikel' : 'View all articles';
+  $emptyText = $pick($clean['empty_text']);
+  $emptyAlt = $clean['empty_image']['alt_text'];
+  $emptyTag = $title !== '' ? 'h3' : 'h2';
   $allLabel = $pick($clean['all_label']);
   $allUrl = null;
   if ($allLabel !== '') {
@@ -146,12 +170,13 @@
   $nextLabel = $lang === 'id' ? 'Berikutnya →' : 'Next →';
   $pagerName = $lang === 'id' ? 'Halaman artikel' : 'Article pages';
 
+  $emptyUrl = $emptyId !== null ? $mediaUrl($emptyId) : null;   // null bila berkasnya hilang atau bukan gambar: tampilan lama
   $hasAny = count($featuredCards) || count($cards);
   $tagNote = $activeTag !== null ? [ArticleTags::filterLabel($lang), ArticleTags::clearLabel($lang), ArticleTags::emptyLabel($lang)] : null;
   $tileCat = fn (array $card) => $clean['show_category'] && $card['category'] !== '' ? $card['category'] : '';
 @endphp
 
-@if ($hasAny || $chips || $activeTag)
+@if ($hasAny || $chips || $activeTag || $emptyUrl !== null)
   <section id="ula-{{ $param }}" data-latest-articles class="ula" @if ($title !== '') aria-label="{{ $title }}" @endif>
     <style>
       .ula{--ula-forest:#064F3B;--ula-gold:#EBCC26;--ula-paper:#FBF7EA;--ula-ink:#12241C;--ula-soft:#4B5D53;--ula-line:rgba(6,79,59,.18)}
@@ -201,6 +226,10 @@
       .ula-tagclear{font-weight:700;color:var(--ula-forest)!important;text-decoration:underline!important;text-underline-offset:3px}
       .ula-tagclear:focus-visible{outline:3px solid var(--ula-gold);outline-offset:2px}
       .ula-none{margin:0;padding:1.5rem 0;color:var(--ula-soft)}
+      .ula-empty{display:flex;flex-direction:column;align-items:center;gap:1.5rem;padding:2rem 0;text-align:center}
+      .ula-empty-img{display:block;width:100%;max-width:420px;height:auto}
+      .ula-empty-title{margin:0;font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;font-weight:700;color:var(--ula-forest)}
+      .ula-empty-text{margin:.75rem auto 0;max-width:34rem;line-height:1.65;color:var(--ula-soft);white-space:pre-line}
       .ula-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:3rem}
       .ula-pg{display:inline-grid;place-items:center;min-width:42px;height:42px;padding:0 16px;border-radius:99px;font-weight:700;font-size:14px;color:var(--ula-forest)}
       a.ula-pg:hover{background:rgba(6,79,59,.07)}
@@ -238,6 +267,23 @@
       @unless ($hasAny)
         <p class="ula-none" data-ula-empty>{{ $tagNote[2] }}</p>
       @endunless
+    @endif
+
+    @if ($emptyUrl !== null && ! $hasAny && $activeTag === null)
+      <div class="ula-empty" data-ula-empty-state>
+        <img class="ula-empty-img" src="{{ $emptyUrl }}" alt="{{ $emptyAlt }}" loading="lazy" decoding="async">
+        <div>
+          <{{ $emptyTag }} class="ula-empty-title">{{ $emptyTitle }}</{{ $emptyTag }}>
+          @if ($emptyText !== '')
+            <p class="ula-empty-text">{{ $emptyText }}</p>
+          @endif
+          @if ($catEmpty && $active !== null)
+            <a class="ula-tagclear" href="{{ $chipHref(null) }}" data-ula-empty-clear>{{ $catClear }}</a>
+          @endif
+        </div>
+      </div>
+    @elseif ($catEmpty && ! $hasAny)
+      <p class="ula-none" data-ula-empty-category>{{ $emptyTitle }}@if ($active !== null) <a class="ula-tagclear" href="{{ $chipHref(null) }}" data-ula-empty-clear>{{ $catClear }}</a>@endif</p>
     @endif
 
     @if ($bento)

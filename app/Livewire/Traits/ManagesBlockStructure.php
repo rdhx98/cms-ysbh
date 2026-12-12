@@ -772,14 +772,14 @@ trait ManagesBlockStructure
         }
 
         $blocked = [$id, ...$this->structureDescendants($id)];
-        $count = [];
+        $numbers = \App\Editor\ContainerNumbers::map($this->content, $this->blockOrder);   // rilis 143: satu sumber nomor (outline dan panel memakai yang sama)
         foreach ($this->structureWalk() as $cid) {
             $container = $this->content[$cid] ?? null;
             if (!is_array($container) || !BlockPalette::isContainer((string) ($container['type'] ?? ''))) {
                 continue;
             }
             $ctype = BlockPalette::canonical((string) $container['type']);
-            $n = $count[$ctype] = ($count[$ctype] ?? 0) + 1;
+            $n = $numbers[$cid] ?? 0;
             if (in_array($cid, $blocked, true) || !BlockPalette::allowsChild($ctype, $type)) {
                 continue;
             }

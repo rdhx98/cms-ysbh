@@ -7,7 +7,23 @@
 --}}
 @props(['locales' => ['id', 'en']])
 
+@php
+  // Rilis 141: renderer Grup Langkah milik proyek lebih lama dari panel? (hanya dihitung bila panel ini dipakai; murah: membaca satu berkas)
+  $stepCheck = \App\Editor\StepRendererCheck::status();
+@endphp
+
 <div x-data="containerKids(@js(collect(\App\Editor\BlockRegistry::all())->map(fn ($d) => $d->label)->all()), @js(! config('cms.editor.defer_style_sync', false)))" {{ $attributes->class('flex flex-col gap-3') }} data-container-kids>
+  {{-- Rilis 141: peringatan renderer Grup Langkah lama (poros Bawah/Tengah, balik urutan, titik + label di horizontal, font/ukuran tidak tampil) --}}
+  <template x-if="kind === 'step-group' && {{ $stepCheck['ok'] ? 'false' : 'true' }}">
+    <div class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-900" role="note" data-step-renderer-warning>
+      <b>Renderer Grup Langkah di proyek ini versi lama</b>
+      ({{ $stepCheck['path'] === null ? 'berkas tidak ditemukan' : ($stepCheck['version'] > 0 ? 'rilis ' . $stepCheck['version'] : 'tanpa penanda rilis') }}; panel ini butuh rilis {{ $stepCheck['need'] }}).
+      Pengaturan di bawah tersimpan, tetapi tampilan <b>Horizontal</b> (poros Bawah/Tengah, balik urutan, titik + label) dan font/ukuran angka dan label tidak akan berubah.
+      Salin <code class="rounded bg-white px-1">opsional/render-step-group/step-group.blade.php</code> ke
+      <code class="rounded bg-white px-1">resources/views/components/blocks/render/</code> di <b>CMS dan landing</b>, lalu
+      <code class="rounded bg-white px-1">php artisan view:clear</code> dan <code class="rounded bg-white px-1">npm run build</code>.
+    </div>
+  </template>
   <template x-for="z in zones" x-bind:key="z.key">
     <div class="flex flex-col gap-1.5" x-bind:data-kzone="z.key">
       <div class="flex items-center gap-1">

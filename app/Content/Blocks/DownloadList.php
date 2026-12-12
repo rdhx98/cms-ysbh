@@ -8,6 +8,11 @@ namespace App\Content\Blocks;
  *
  * Di situs publik, butir tanpa judul atau tanpa berkas (belum dipilih / sudah dihapus) DILEWATI. Di kanvas ($canvas) tetap ditampilkan
  * dan ditandai belum lengkap, supaya bisa dilihat saat disusun.
+ *
+ * Rilis 137: bila `soon_show` menyala, butir BERJUDUL yang berkasnya belum dipilih (media_id kosong) tampil sebagai "Segera hadir"
+ * (tanpa tautan) di situs publik maupun kanvas. Butir tanpa judul tetap disembunyikan; berkas yang sudah dipilih tetapi dihapus dari
+ * galeri tetap diperlakukan sebagai belum lengkap (disembunyikan di publik), bukan "segera hadir". `group_by` = 'status' memisahkan
+ * "Tersedia" dan "Segera hadir"; pada pengelompokan tahun/kategori dan pengurutan butir ini ikut seperti butir biasa.
  */
 final class DownloadList
 {
@@ -19,11 +24,14 @@ final class DownloadList
     public static function prepare(array $data, array $files, string $lang, bool $canvas = false): array
     {
         $items = [];
+        $soonOn = ! empty($data['soon_show']);
+        $soonLabel = self::soonLabel($data, $lang);
         foreach (array_values($data['items'] ?? []) as $index => $item) {
             $title = self::pick($item['title'] ?? [], $lang);
             $mediaId = (int) ($item['file']['media_id'] ?? 0);
             $file = $mediaId > 0 ? ($files[$mediaId] ?? null) : null;
-            $incomplete = $title === '' || $file === null;
+            $soon = $soonOn && $title !== '' && $mediaId === 0;
+            $incomplete = ! $soon && ($title === '' || $file === null);
             if ($incomplete && !$canvas) {
                 continue;
             }
@@ -40,13 +48,24 @@ final class DownloadList
                 'kind' => $type['kind'],
                 'size' => $file ? FileInfo::size($file['size'], $lang) : '',
                 'incomplete' => $incomplete,
+                'soon' => $soon,
+                'soon_label' => $soonLabel,
                 'note' => $file === null ? ($mediaId > 0 ? 'Berkas tidak ditemukan (mungkin sudah dihapus).' : 'Berkas belum dipilih.') : ($title === '' ? 'Judul kosong.' : ''),
             ];
         }
 
         $items = self::sort($items, (string) ($data['sort'] ?? 'manual'));
 
-        return ['groups' => self::group($items, (string) ($data['group_by'] ?? 'none'), $lang), 'count' => count($items)];
+        return ['groups' => self::group($items, (string) ($data['group_by'] ?? 'none'), $lang, $soonLabel), 'count' => count($items)];
+    }
+
+    /** Teks status: isian bahasa itu sendiri (tanpa jatuh ke bahasa lain), selain itu bawaan per bahasa. */
+    public static function soonLabel(array $data, string $lang): string
+    {
+        $custom = $data['soon_label'][$lang] ?? '';
+        $custom = is_string($custom) ? trim($custom) : '';
+
+        return $custom !== '' ? $custom : ($lang === 'id' ? 'Segera hadir' : 'Coming soon');
     }
 
     private static function sort(array $items, string $mode): array
@@ -61,10 +80,23 @@ final class DownloadList
     }
 
     /** @return list<array{heading:?string,items:list<array>}> */
-    private static function group(array $items, string $by, string $lang): array
+    private static function group(array $items, string $by, string $lang, string $soonLabel = ''): array
     {
         if (!$items) {
             return [];
+        }
+        if ($by === 'status') {
+            $out = [];
+            $now = array_values(array_filter($items, fn ($i) => ! $i['soon']));
+            $soon = array_values(array_filter($items, fn ($i) => $i['soon']));
+            if ($now) {
+                $out[] = ['heading' => $lang === 'id' ? 'Tersedia' : 'Available', 'items' => $now];
+            }
+            if ($soon) {
+                $out[] = ['heading' => $soonLabel, 'items' => $soon];
+            }
+
+            return $out;
         }
         if ($by !== 'year' && $by !== 'category') {
             return [['heading' => null, 'items' => $items]];
